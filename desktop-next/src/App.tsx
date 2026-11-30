@@ -484,8 +484,9 @@ function TrendChart({
 }: {
   data: DashboardData["trend"];
 }) {
+  const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = document.getElementById("trend-chart");
+    const el = container.current;
     if (!el) return;
     const chart = echarts.init(el);
     chart.setOption({
@@ -552,7 +553,7 @@ function TrendChart({
       chart.dispose();
     };
   }, [data]);
-  return <div id="trend-chart" className="chart" />;
+  return <div ref={container} className="chart" />;
 }
 
 type OverviewScope = { kind: "products" | "series"; id: string; name: string };
@@ -578,6 +579,7 @@ function ScopedOverviewMetrics({ rows, currency }: { rows: OverviewScopeDay[]; c
     <Stat tone="purple" label="ACOS" value={ratio(hasAds, spend, adRevenue)} note="广告花费 ÷ 广告销售额" />
     <Stat tone="purple" label="TACOS" value={ratio(hasAds && hasSales, spend, revenue)} note="广告花费 ÷ 销售额" />
     <Stat tone="purple" label="CTR" value={ratio(hasAds, total("clicks"), total("impressions"))} note="点击 ÷ 曝光" />
+    <Stat tone="purple" label="CVR" value={ratio(hasAds, total("adOrders"), total("clicks"))} note="广告订单 ÷ 点击" />
     <Stat tone="green" label="退货件数" value={rows.some((row) => row.returns != null) ? String(total("returns")) : "—"} note="SKU 事件 / 销售统计" />
     <Stat tone="green" label="取消件数" value={rows.some((row) => row.cancellations != null) ? String(total("cancellations")) : "—"} note="SKU 事件 / 销售统计" />
   </div>;
@@ -780,13 +782,7 @@ function Dashboard({
           </div>
         </div>
         {scope ? (
-          report?.error ? <div className="error-banner" role="alert">读取看板失败：{report.error}</div> :
-          report?.rows ? <>
-            <ScopedOverviewMetrics rows={report.rows} currency={currency} />
-            {report.rows.some((row) => row.hasSales || row.hasAds || row.returns != null || row.cancellations != null)
-              ? <TrendChart data={report.rows} />
-              : <p role="status">所选日期内暂无该单品或系列的销售和广告数据。</p>}
-          </> : <p role="status">正在读取看板数据…</p>
+          <ScopedOverviewReport report={report} currency={currency} />
         ) : <>
         <div className="metric-strip">
           <Stat
@@ -1525,6 +1521,51 @@ function CampaignProductPreview({data}: {data: CampaignMonitorData | null}) {
     {image && <div className="ozon-ad-image-preview" role="dialog" aria-label="商品图片"><button type="button" onClick={()=>setImage("")}>关闭</button><img src={image} alt="商品图片"/></div>}
   </section>;
 }
+function ScopedOverviewReport({report,currency}: {report?: {rows?: OverviewScopeDay[]; error?: string} | null; currency: string}) {
+  return report?.error ? <div className="error-banner" role="alert">读取看板失败：{report.error}</div> :
+          report?.rows ? <>
+            <ScopedOverviewMetrics rows={report.rows} currency={currency} />
+            {report.rows.some((row) => row.hasSales || row.hasAds || row.returns != null || row.cancellations != null)
+              ? <TrendChart data={report.rows} />
+              : <p role="status">所选日期内暂无该单品或系列的销售和广告数据。</p>}
+          </> : <p role="status">正在读取看板数据…</p>;
+}
+
+
+function CampaignSkuOverview({data, currency}: {data: CampaignMonitorData; currency: string}) {
+  const [selection, setSelection] = useState("");
+  const product = data.products.find(row => row.sku === selection) ?? data.products[0];
+  const sku = product?.sku;
+  const {productFrom: from, productTo: to} = data;
+  const key = JSON.stringify([sku, from, to]);
+  const [report, setReport] = useState<{key: string; rows?: OverviewScopeDay[]; error?: string}>();
+
+  useEffect(() => {
+    if (!sku || !from || !to) return;
+    let active = true;
+    void invoke<OverviewScopeDay[]>("overview_scope_daily", {
+      range: {from, to}, sku, seriesId: null,
+    }).then(rows => {
+      if (active) setReport({key, rows});
+    }).catch(error => {
+      if (active) setReport({key, error: String(error)});
+    });
+    return () => { active = false; };
+  }, [sku, from, to, key]);
+
+  if (!product || !from || !to) return null;
+  return <section className="ozon-campaign-products trend-card">
+    <div className="section-heading">
+      <div><h3>单品经营总览 · {product.offerId || product.sku}</h3>
+        <p>{from} 至 {to} · SKU {sku} · TACOS 按该 SKU 的全部广告花费 ÷ 总销售额计算</p></div>
+      <select aria-label="选择经营总览商品" value={sku} onChange={event=>setSelection(event.target.value)}>
+        {data.products.map(row=><option key={row.sku} value={row.sku}>{row.offerId ? row.offerId+" · " : ""}{row.sku}</option>)}
+      </select>
+    </div>
+    <ScopedOverviewReport report={report?.key === key ? report : undefined} currency={currency}/>
+  </section>;
+}
+
 function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cacheFresh, onLoaded, close, refreshParent }: {
   shopId: string; campaignId: string; currency: string; initialData: CampaignMonitorData | null; cacheFresh: boolean;
   onLoaded: (data: CampaignMonitorData) => void; close: () => void; refreshParent: () => void;
@@ -1569,6 +1610,7 @@ function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cache
       <button className="monitor-close" onClick={close}>×</button>
       <h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p>
       <CampaignProductPreview data={data} />
+      {data && <CampaignSkuOverview key={shopId+":"+campaignId} data={data} currency={currency}/>}
       <OzonBidObservations products={data?.products} key={shopId+":"+campaignId} shopId={shopId} campaignId={campaignId} cpcDay={data?.cpcDay} skuCpc={data?.skuCpc} />
       <div className="monitor-kpis">
         <div><span>当前周预算</span><strong>{data ? (data.budgetKnown ? money(data.budget, currency) : "—") : "读取中"}</strong><small>{data?.budgetSource || "正在读取本地缓存与 Performance API"}</small></div>
