@@ -35,6 +35,10 @@ struct ContractInput {
     other_terms: String,
     items: Vec<ContractItemInput>,
     #[serde(default)]
+    source_purchase_id: Option<i64>,
+    #[serde(default)]
+    source_purchase_no: Option<String>,
+    #[serde(default)]
     amount_uppercase: String,
 }
 
@@ -62,6 +66,9 @@ pub(super) fn ensure(c: &rusqlite::Connection) -> Result<(), String> {
       id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id INTEGER NOT NULL, product_name TEXT NOT NULL, unit TEXT NOT NULL,
       quantity REAL NOT NULL, unit_price_ex_tax REAL NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY(contract_id) REFERENCES purchase_contracts(id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS purchase_contract_sources(
+        contract_id INTEGER PRIMARY KEY REFERENCES purchase_contracts(id) ON DELETE CASCADE,
+        purchase_id INTEGER NOT NULL, purchase_no TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS idx_purchase_contracts_date ON purchase_contracts(contract_date DESC,id DESC);"
     ).map_err(|e|e.to_string())
 }
@@ -315,6 +322,13 @@ fn detail(c: &rusqlite::Connection, id: i64) -> Result<Value, String> {
     let mut s=c.prepare("SELECT id,product_name,unit,quantity,unit_price_ex_tax FROM purchase_contract_items WHERE contract_id=?1 ORDER BY sort_order,id").map_err(|e|e.to_string())?;
     let items=s.query_map([id],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"productName":r.get::<_,String>(1)?,"unit":r.get::<_,String>(2)?,"quantity":r.get::<_,f64>(3)?,"unitPriceExTax":r.get::<_,f64>(4)?}))).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;
     contract["items"] = json!(items);
+    if let Some((purchase_id, purchase_no)) = c.query_row(
+        "SELECT purchase_id,purchase_no FROM purchase_contract_sources WHERE contract_id=?1", [id],
+        |r| Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?)),
+    ).optional().map_err(|e|e.to_string())? {
+        contract["sourcePurchaseId"] = json!(purchase_id);
+        contract["sourcePurchaseNo"] = json!(purchase_no);
+    }
     Ok(contract)
 }
 
@@ -331,7 +345,12 @@ pub async fn purchase_contract_command(
   match command.as_str(){
    "list"=>{let mut s=c.prepare("SELECT id,contract_no,seller_name,contract_date,tax_rate,status,updated_at,(SELECT COALESCE(SUM(quantity*unit_price_ex_tax),0) FROM purchase_contract_items i WHERE i.contract_id=p.id) FROM purchase_contracts p WHERE status!='archived' ORDER BY contract_date DESC,id DESC").map_err(|e|e.to_string())?;let rows=s.query_map([],|r|{let subtotal:f64=r.get(7)?;let rate:f64=r.get(4)?;Ok(json!({"id":r.get::<_,i64>(0)?,"contractNo":r.get::<_,String>(1)?,"sellerName":r.get::<_,String>(2)?,"contractDate":r.get::<_,String>(3)?,"taxRate":rate,"status":r.get::<_,String>(5)?,"updatedAt":r.get::<_,String>(6)?,"total":((subtotal*(1.0+rate/100.0))*100.0).round()/100.0}))}).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;Ok(json!({"contracts":rows}))},
    "detail"=>detail(&c,id.ok_or("缺少合同 ID")?),
-   "save"=>{let input:ContractInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;validate(&input)?;let totals=summary(&input);let tx=c.transaction().map_err(|e|e.to_string())?;let contract_id=if let Some(id)=id{tx.execute("UPDATE purchase_contracts SET contract_no=?1,seller_name=?2,seller_tax_no=?3,seller_bank=?4,seller_account=?5,seller_address=?6,seller_phone=?7,tax_rate=?8,contract_date=?9,delivery_terms=?10,payment_terms=?11,breach_terms=?12,other_terms=?13,updated_at=CURRENT_TIMESTAMP WHERE id=?14",params![input.contract_no,input.seller_name,input.seller_tax_no,input.seller_bank,input.seller_account,input.seller_address,input.seller_phone,input.tax_rate,input.contract_date,input.delivery_terms,input.payment_terms,input.breach_terms,input.other_terms,id]).map_err(|e|e.to_string())?;tx.execute("DELETE FROM purchase_contract_items WHERE contract_id=?1",[id]).map_err(|e|e.to_string())?;id}else{tx.execute("INSERT INTO purchase_contracts(contract_no,seller_name,seller_tax_no,seller_bank,seller_account,seller_address,seller_phone,tax_rate,contract_date,delivery_terms,payment_terms,breach_terms,other_terms)VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",params![input.contract_no,input.seller_name,input.seller_tax_no,input.seller_bank,input.seller_account,input.seller_address,input.seller_phone,input.tax_rate,input.contract_date,input.delivery_terms,input.payment_terms,input.breach_terms,input.other_terms]).map_err(|e|e.to_string())?;tx.last_insert_rowid()};for(index,item)in input.items.iter().enumerate(){tx.execute("INSERT INTO purchase_contract_items(contract_id,product_name,unit,quantity,unit_price_ex_tax,sort_order)VALUES(?1,?2,?3,?4,?5,?6)",params![contract_id,item.product_name.trim(),item.unit.trim(),item.quantity,item.unit_price_ex_tax,index as i64]).map_err(|e|e.to_string())?;}tx.commit().map_err(|e|e.to_string())?;Ok(json!({"id":contract_id,"totals":totals}))},
+   "save"=>{let input:ContractInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;validate(&input)?;let totals=summary(&input);let tx=c.transaction().map_err(|e|e.to_string())?;let contract_id=if let Some(id)=id{tx.execute("UPDATE purchase_contracts SET contract_no=?1,seller_name=?2,seller_tax_no=?3,seller_bank=?4,seller_account=?5,seller_address=?6,seller_phone=?7,tax_rate=?8,contract_date=?9,delivery_terms=?10,payment_terms=?11,breach_terms=?12,other_terms=?13,updated_at=CURRENT_TIMESTAMP WHERE id=?14",params![input.contract_no,input.seller_name,input.seller_tax_no,input.seller_bank,input.seller_account,input.seller_address,input.seller_phone,input.tax_rate,input.contract_date,input.delivery_terms,input.payment_terms,input.breach_terms,input.other_terms,id]).map_err(|e|e.to_string())?;tx.execute("DELETE FROM purchase_contract_items WHERE contract_id=?1",[id]).map_err(|e|e.to_string())?;id}else{tx.execute("INSERT INTO purchase_contracts(contract_no,seller_name,seller_tax_no,seller_bank,seller_account,seller_address,seller_phone,tax_rate,contract_date,delivery_terms,payment_terms,breach_terms,other_terms)VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",params![input.contract_no,input.seller_name,input.seller_tax_no,input.seller_bank,input.seller_account,input.seller_address,input.seller_phone,input.tax_rate,input.contract_date,input.delivery_terms,input.payment_terms,input.breach_terms,input.other_terms]).map_err(|e|e.to_string())?;tx.last_insert_rowid()};for(index,item)in input.items.iter().enumerate(){tx.execute("INSERT INTO purchase_contract_items(contract_id,product_name,unit,quantity,unit_price_ex_tax,sort_order)VALUES(?1,?2,?3,?4,?5,?6)",params![contract_id,item.product_name.trim(),item.unit.trim(),item.quantity,item.unit_price_ex_tax,index as i64]).map_err(|e|e.to_string())?;}if let Some(purchase_id)=input.source_purchase_id {
+       tx.execute("INSERT INTO purchase_contract_sources(contract_id,purchase_id,purchase_no) VALUES (?1,?2,?3)
+          ON CONFLICT(contract_id) DO UPDATE SET purchase_id=excluded.purchase_id,purchase_no=excluded.purchase_no",
+          params![contract_id,purchase_id,input.source_purchase_no.as_deref().unwrap_or_default()]).map_err(|e|e.to_string())?;
+   }
+   tx.commit().map_err(|e|e.to_string())?;Ok(json!({"id":contract_id,"totals":totals}))},
    "export_word"=>{let input:ContractInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;Ok(json!({"path":export_word(&input,&state)?}))},
    "archive"=>{let id=id.ok_or("缺少合同 ID")?;c.execute("UPDATE purchase_contracts SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=?1",[id]).map_err(|e|e.to_string())?;Ok(json!({"ok":true}))},
    _=>Err("不支持的合同命令".into())
@@ -358,6 +377,8 @@ mod tests {
             breach_terms: "".into(),
             other_terms: "".into(),
             amount_uppercase: "人民币壹万元整".into(),
+            source_purchase_id: None,
+            source_purchase_no: None,
             items: vec![ContractItemInput {
                 product_name: "产品".into(),
                 unit: "个".into(),

@@ -481,8 +481,10 @@ function Stat({
 
 function TrendChart({
   data,
+  showTacos = false,
 }: {
   data: DashboardData["trend"];
+  showTacos?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -490,7 +492,7 @@ function TrendChart({
     if (!el) return;
     const chart = echarts.init(el);
     chart.setOption({
-      grid: { left: 20, right: 125, top: 46, bottom: 28, containLabel: true },
+      grid: { left: showTacos ? 78 : 20, right: 125, top: 46, bottom: 28, containLabel: true },
       tooltip: { trigger: "axis" },
       xAxis: {
         type: "category",
@@ -512,12 +514,14 @@ function TrendChart({
           axisLabel: { color: "#c28b46" },
         },
         { type: "value", position: "right", offset: 65, name: "销量/件", splitLine: { show: false }, axisLabel: { color: "#31a36b" } },
+        ...(showTacos ? [{type: "value" as const, position: "left" as const, offset: 56, name: "TACOS",
+          splitLine: {show: false}, axisLabel: {color: "#8257cf", formatter: "{value}%"}}] : []),
       ],
       legend: {
         left: "center",
         top: 6,
         itemGap: 24,
-        data: ["销售额", "销量", "广告花费"],
+        data: ["销售额", "销量", "广告花费", ...(showTacos ? ["TACOS"] : [])],
       },
       series: [
         {
@@ -544,6 +548,13 @@ function TrendChart({
           data: data.map((x) => x.adSpend),
           lineStyle: { color: "#f39a32", width: 2 },
         },
+        ...(showTacos ? [{
+          name: "TACOS", type: "line" as const, yAxisIndex: 3, connectNulls: false, symbolSize: 5,
+          data: data.map(row => "hasSales" in row && row.hasSales && "hasAds" in row && row.hasAds &&
+            row.revenue > 0 ? row.adSpend / row.revenue * 100 : null),
+          lineStyle: {color: "#8257cf", width: 2}, itemStyle: {color: "#8257cf"},
+          tooltip: {valueFormatter: (value: unknown) => typeof value === "number" ? pct(value) : "—"},
+        }] : []),
       ],
     });
     const resize = () => chart.resize();
@@ -552,7 +563,7 @@ function TrendChart({
       window.removeEventListener("resize", resize);
       chart.dispose();
     };
-  }, [data]);
+  }, [data, showTacos]);
   return <div ref={container} className="chart" />;
 }
 
@@ -1526,7 +1537,7 @@ function ScopedOverviewReport({report,currency}: {report?: {rows?: OverviewScope
           report?.rows ? <>
             <ScopedOverviewMetrics rows={report.rows} currency={currency} />
             {report.rows.some((row) => row.hasSales || row.hasAds || row.returns != null || row.cancellations != null)
-              ? <TrendChart data={report.rows} />
+              ? <TrendChart data={report.rows} showTacos />
               : <p role="status">所选日期内暂无该单品或系列的销售和广告数据。</p>}
           </> : <p role="status">正在读取看板数据…</p>;
 }
