@@ -3878,6 +3878,22 @@ fn export_product_analysis_json(
     input: ProductAnalysisJsonExport,
     state: State<AppState>,
 ) -> Result<String, String> {
+    write_analysis_json(input, &state.data_dir, None)
+}
+
+#[tauri::command]
+fn export_campaign_ad_json(
+    input: ProductAnalysisJsonExport,
+    state: State<AppState>,
+) -> Result<String, String> {
+    write_analysis_json(input, &state.data_dir, Some("广告数据"))
+}
+
+fn write_analysis_json(
+    input: ProductAnalysisJsonExport,
+    data_dir: &Path,
+    subfolder: Option<&str>,
+) -> Result<String, String> {
     let safe_name: String = input
         .file_name
         .chars()
@@ -3893,13 +3909,16 @@ fn export_product_analysis_json(
     if safe_name.is_empty() {
         return Err("导出文件名无效".into());
     }
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let mut folder = data_dir.parent().unwrap_or(data_dir).join("exports");
+    let file_name = if let Some(subfolder) = subfolder {
+        folder = folder.join(subfolder);
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%f");
+        format!("{safe_name}-{stamp}.json")
+    } else {
+        format!("{safe_name}.json")
+    };
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let path = folder.join(format!("{safe_name}.json"));
+    let path = folder.join(file_name);
     let bytes = serde_json::to_vec_pretty(&input.payload).map_err(|e| e.to_string())?;
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
@@ -14384,15 +14403,25 @@ pub fn run() {
             product_traffic::cross_growth_daily,
             product_traffic::product_traffic_days,
             product_transfer::transfer_source_page,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_prepare,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_edit,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_history,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_submit,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_warehouses,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::inventory_history,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::inventory_lookup,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::inventory_apply,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::inventory_warehouse_stocks,
+            #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_refresh,
             warehouse_switch::warehouse_switch_options,
             warehouse_switch::warehouse_switch_stocks,
@@ -14467,6 +14496,7 @@ pub fn run() {
             export_product_barcodes,
             export_product_costs,
             export_product_analysis_json,
+            export_campaign_ad_json,
             export_dataset,
             packing::export_packing_documents,
             packing::packing_drafts,

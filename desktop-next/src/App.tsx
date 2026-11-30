@@ -1,5 +1,8 @@
+/// <reference types="vite/client" />
 import { OzonBidObservations } from "./OzonBidObservations";
 import {
+  lazy,
+  Suspense,
   startTransition,
   useDeferredValue,
   useEffect,
@@ -123,7 +126,6 @@ import { PackingDocumentsPage } from "./PackingDocumentsPage";
 
 import { PromotionCenter } from "./PromotionCenter";
 import { DeliveryFeeQueryPage } from "./DeliveryFeeQueryPage";
-import { ProductTransferPage } from "./ProductTransferPage";
 import { CompetitorShopPage } from "./CompetitorShopPage";
 import { PriceIntelligencePage } from "./PriceIntelligencePage";
 
@@ -222,6 +224,10 @@ function pct(value: number | null) {
   return value == null ? "—" : `${value.toFixed(2)}%`;
 }
 
+const ProductTransferPage = import.meta.env.VITE_OZON_PUBLIC === "1"
+  ? null
+  : lazy(() => import("./ProductTransferPage").then(({ ProductTransferPage }) => ({ default: ProductTransferPage })));
+
 function Sidebar({
   page,
   setPage,
@@ -252,7 +258,7 @@ function Sidebar({
     { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_attribution", "系列广告归因", GitBranch], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch], ["differentiation", "亚马逊差异化选品", Target], ["ai", "AI 分析", BrainCircuit]] },
     { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
     { id: "inventory", label: "库存与供应链", icon: PackageSearch, items: [["inventory", "库存管理", PackageSearch], ["delivery_fee_query", "基础配送费查询", BadgeRussianRuble], ["freight_quotes", "物流询价配货表", Truck], ["packing", "补货装箱", FileText], ["supply", "约仓计划", Truck]] },
-    { id: "cross", label: "跨境运营", icon: Truck, items: [["product_transfer", "商品搬家", Store], ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
+    { id: "cross", label: "跨境运营", icon: Truck, items: [...(ProductTransferPage ? [["product_transfer", "商品搬家", Store] as [PageKey, string, typeof Store]] : []), ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
     { id: "data", label: "数据与协作", icon: Database, items: [["mind_map", "可视化报告", Network], ["sync", "数据同步", RefreshCw], ["feishu", "飞书协作", Database], ["migration", "数据迁移", Database]] },
     { id: "system", label: "系统设置", icon: Settings2, items: [["shops", "店铺管理", Store], ["settings", "连接设置", Settings2]] },
   ];
@@ -1514,6 +1520,20 @@ function Advertising({
   );
 }
 
+const campaignRateDefinitions = {
+  ctrPercent: "CTR（点击率）= 点击次数 ÷ 曝光次数 × 100%",
+  cvrPercent: "CVR（点击转化率）= 广告归因订单数 ÷ 点击次数 × 100%",
+};
+
+function campaignRates({ impressions, clicks, orders }: {
+  impressions?: number; clicks?: number; orders?: number;
+}) {
+  return {
+    ctrPercent: impressions != null && impressions > 0 && clicks != null ? clicks / impressions * 100 : null,
+    cvrPercent: clicks != null && clicks > 0 && orders != null ? orders / clicks * 100 : null,
+  };
+}
+
 function CampaignProductPreview({data}: {data: CampaignMonitorData | null}) {
   const [search,setSearch]=useState("");
   const [image,setImage]=useState("");
@@ -1521,12 +1541,13 @@ function CampaignProductPreview({data}: {data: CampaignMonitorData | null}) {
   return <section className="ozon-campaign-products">
     <div className="section-heading"><div><h3>活动商品</h3><p>{data ? [data.productSource,data.productFrom+" 至 "+data.productTo].join(" · ") : "正在读取活动商品…"}</p></div>
       <input aria-label="筛选活动商品" placeholder="搜索 SKU、货号或名称" value={search} onChange={e=>setSearch(e.target.value)}/></div>
-    <div className="ozon-ad-table"><table><thead><tr><th>SKU / 货号</th><th>商品</th><th>平均 CPC</th><th>广告订单</th><th>归因销售额</th><th>消耗</th><th>ACOS</th><th>曝光</th><th>点击</th></tr></thead>
+    <div className="ozon-ad-table"><table><thead><tr><th>SKU / 货号</th><th>商品</th><th>平均 CPC</th><th>广告订单</th><th>归因销售额</th><th>消耗</th><th>ACOS</th><th>曝光</th><th>点击</th><th title={campaignRateDefinitions.ctrPercent}>CTR</th><th title={campaignRateDefinitions.cvrPercent}>CVR</th></tr></thead>
       <tbody>{rows.map(row=><tr key={row.sku}><td>{row.sku}<small>{row.offerId}</small></td>
         <td><div className="ozon-ad-product">{row.imageUrl?.startsWith("https://") && <button className="ozon-ad-thumb" onClick={()=>setImage(row.imageUrl!)} aria-label="预览商品图片"><img src={row.imageUrl} alt="" loading="lazy"/></button>}<b>{row.name || row.offerId || "—"}</b></div></td>
         <td>{row.clicks && row.spend != null ? money(row.spend/row.clicks,"RUB") : "—"}</td><td>{row.orders ?? "—"}</td>
         <td>{row.revenue == null ? "—" : money(row.revenue,"RUB")}</td><td>{row.spend == null ? "—" : money(row.spend,"RUB")}</td>
-        <td>{row.revenue && row.spend != null ? pct(row.spend / row.revenue * 100) : "—"}</td><td>{row.impressions ?? "—"}</td><td>{row.clicks ?? "—"}</td></tr>)}</tbody>
+        <td>{row.revenue && row.spend != null ? pct(row.spend / row.revenue * 100) : "—"}</td><td>{row.impressions ?? "—"}</td><td>{row.clicks ?? "—"}</td>
+        <td>{pct(campaignRates(row).ctrPercent)}</td><td>{pct(campaignRates(row).cvrPercent)}</td></tr>)}</tbody>
     </table></div>
     {data && !rows.length && <p>暂无匹配商品。</p>}
     {image && <div className="ozon-ad-image-preview" role="dialog" aria-label="商品图片"><button type="button" onClick={()=>setImage("")}>关闭</button><img src={image} alt="商品图片"/></div>}
@@ -1587,6 +1608,8 @@ function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cache
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState("");
   const loadVersion = useRef(0);
   const load = async () => {
     const version = ++loadVersion.current;
@@ -1615,11 +1638,70 @@ function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cache
       setConfirmation(""); await load(); refreshParent();
     } catch (error) { alert(String(error)); } finally { setBusy(false); }
   };
-  const total = series.reduce((a, x) => ({ spend: a.spend + x.spend, revenue: a.revenue + x.revenue, orders: a.orders + x.orders }), { spend: 0, revenue: 0, orders: 0 });
+  const total = (data?.daily ?? []).reduce((a, row) => ({
+    spend: a.spend + row.spend,
+    revenue: a.revenue + row.revenue,
+    orders: a.orders + row.orders,
+    clicks: a.clicks + row.clicks,
+    impressions: a.impressions + row.impressions,
+  }), { spend: 0, revenue: 0, orders: 0, clicks: 0, impressions: 0 });
+  const rates = campaignRates(total);
+  const exportJson = async () => {
+    if (!data || exporting) return;
+    const range = { from: data.productFrom, to: data.productTo };
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      campaign: { id: data.id, name: data.name, state: data.state, currency,
+        weeklyBudget: data.budgetKnown ? data.budget : null },
+      metricDefinitions: campaignRateDefinitions,
+      rateConvention: "百分数，例如 2.5 表示 2.5%。缺少数据或分母为 0 时使用 null。汇总比率由汇总后的分子与分母计算。",
+      campaignPerformance: {
+        ...range,
+        source: "本地已同步广告日级缓存。缺失日期没有补零。",
+        totals: data.daily.length ? { ...total, ...rates } : null,
+        daily: data.daily.map(row => ({ ...row, ...campaignRates(row) })),
+        ...(scale !== "day" && {
+          grouped: { granularity: scale, rows: series.map(row => ({ ...row, ...campaignRates(row) })) },
+        }),
+      },
+      productPerformance: {
+        ...range,
+        currency: "RUB",
+        source: data.productSource,
+        rows: data.products.map(row => ({
+          sku: row.sku,
+          offerId: row.offerId ?? null,
+          name: row.name ?? null,
+          impressions: row.impressions ?? null,
+          clicks: row.clicks ?? null,
+          orders: row.orders ?? null,
+          spend: row.spend ?? null,
+          revenue: row.revenue ?? null,
+          ...campaignRates(row),
+        })),
+      },
+    };
+    setExporting(true);
+    setExportResult("");
+    try {
+      const fileName = `ozon-ad-${campaignId}-${range.from}_${range.to}`;
+      const path = await invoke<string>("export_campaign_ad_json", { input: { fileName, payload } });
+      setExportResult(`已保存到 ${path}`);
+    } catch (error) {
+      setExportResult(`导出失败：${String(error)}`);
+    } finally {
+      setExporting(false);
+    }
+  };
   return <div className="campaign-monitor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
     <div className="campaign-monitor">
       <button className="monitor-close" onClick={close}>×</button>
-      <h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p>
+      <header className="monitor-heading">
+        <div><h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p></div>
+        <button type="button" className="monitor-export" disabled={!data || exporting} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
+        {exportResult && <p className="monitor-export-result" role="status">{exportResult}</p>}
+      </header>
       <CampaignProductPreview data={data} />
       {data && <CampaignSkuOverview key={shopId+":"+campaignId} data={data} currency={currency}/>}
       <OzonBidObservations products={data?.products} key={shopId+":"+campaignId} shopId={shopId} campaignId={campaignId} cpcDay={data?.cpcDay} skuCpc={data?.skuCpc} />
@@ -1628,6 +1710,8 @@ function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cache
         <div><span>区间花费</span><strong>{money(total.spend, currency)}</strong><small>{scale === "day" ? "日级" : scale === "week" ? "周级" : "月级"}汇总</small></div>
         <div><span>归因销售额</span><strong>{money(total.revenue, currency)}</strong><small>{total.orders} 个广告订单</small></div>
         <div><span>区间 ROAS</span><strong>{total.spend ? (total.revenue / total.spend).toFixed(2) : "—"}</strong><small>销售额 / 花费</small></div>
+        <div><span>CTR · 点击率</span><strong>{pct(rates.ctrPercent)}</strong><small>{campaignRateDefinitions.ctrPercent}</small></div>
+        <div><span>CVR · 点击转化率</span><strong>{pct(rates.cvrPercent)}</strong><small>{campaignRateDefinitions.cvrPercent}</small></div>
       </div>
       <div className="monitor-tabs">{(["day", "week", "month"] as const).map((x) => <button className={scale === x ? "active" : ""} onClick={() => setScale(x)} key={x}>{x === "day" ? "每日" : x === "week" ? "每周" : "每月"}</button>)}</div>
       <section className="monitor-chart"><CampaignEffectChart data={series} /><p className="metric-definition">平均 CPC = 所选期间广告花费 ÷ 点击量，无点击时留空。</p>{!series.length && <div className="empty">近两个月暂无日级缓存。</div>}</section>
@@ -1974,7 +2058,7 @@ export function App() {
               />
             )}{" "}
             {page === "supply" && <SupplyPage />}{" "}
-            {page === "product_transfer" && <ProductTransferPage shops={shops} />}
+            {page === "product_transfer" && ProductTransferPage && <Suspense fallback={null}><ProductTransferPage shops={shops} /></Suspense>}
             {page === "delivery_fee_query" && <DeliveryFeeQueryPage key={activeShop?.id} />}{" "}
             {page === "packing" && <PackingDocumentsPage inventory={inventoryRows} shopName={activeShop?.name || "当前店铺"} />}{" "}
             {page === "sync" && <SyncPage range={range} />}{" "}

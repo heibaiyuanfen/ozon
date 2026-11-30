@@ -12,11 +12,17 @@
 .campaign-monitor h2 { margin: 0 42px 4px 0; }
 .campaign-monitor > p { margin-top: 0; color: #75839b; }
 .monitor-close { position: absolute; right: 20px; top: 15px; border: 0; background: transparent; font-size: 32px; cursor: pointer; }
+.monitor-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding-right: 44px; margin-bottom: 12px; }
+.monitor-heading h2 { margin-right: 0; }
+.monitor-heading p { margin: 0; color: #75839b; }
+.monitor-export { border: 1px solid #cbd9ef; background: white; color: #1856a3; border-radius: 9px; padding: 9px 14px; cursor: pointer; }
+.monitor-export:disabled { opacity: .5; cursor: default; }
+.monitor-export-result { flex-basis: 100%; overflow-wrap: anywhere; user-select: text; }
 .monitor-tabs { display: flex; gap: 8px; margin: 18px 0 10px; }
 .monitor-tabs button, .monitor-controls button, .monitor-ai button { border: 1px solid #d9e1ef; background: white; border-radius: 9px; padding: 9px 14px; cursor: pointer; }
 .monitor-tabs button.active { background: #3478f6; color: white; }
 .monitor-chart, .monitor-controls, .monitor-ai, .monitor-logs { background: white; border-radius: 14px; padding: 18px; margin-top: 12px; overflow: auto; }
-.monitor-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.monitor-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin-top: 18px; }
 .monitor-kpis > div { display: flex; flex-direction: column; gap: 7px; padding: 16px 18px; background: white; border-radius: 13px; border: 1px solid #edf1f7; }
 .monitor-kpis span, .monitor-kpis small { color: #7e8ba1; }
 .monitor-kpis strong { font-size: 22px; color: #12223d; }
