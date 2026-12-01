@@ -15,7 +15,127 @@ type Card = {
 type Catalog = { cards: Card[]; updatedAt: string };
 const imageLink = (url: string) => /^https:\/\/[^\s]+\.(jpe?g|png|webp|gif|bmp)([?#][^\s]*)?$/i.test(url);
 
+
+type Subject = {subjectID:number;subjectName:string;parentName?:string};
+type Characteristic = {charcID:number;name:string;required?:boolean;charcType?:number;unitName?:string;maxCount?:number};
+const listingFields = [
+  ["vendorCode","卖家货号"],["title","商品标题"],["brand","品牌"],["techSize","尺码（如适用）"],
+  ["length","包装长（cm）"],["width","包装宽（cm）"],["height","包装高（cm）"],["weight","包装重量（kg）"],
+] as const;
+
+function WbProductListing({shopId, close, open}: {shopId:string;close:()=>void;open:(card:Card)=>void}) {
+  const [query,setQuery]=useState("");
+  const [subjects,setSubjects]=useState<Subject[]>([]);
+  const [subject,setSubject]=useState(0);
+  const [attributes,setAttributes]=useState<Characteristic[] | null>(null);
+  const [values,setValues]=useState<Record<number,string>>({});
+  const [form,setForm]=useState<Record<string,string>>({});
+  const [busy,setBusy]=useState("");
+  const [pending,setPending]=useState("");
+  const [message,setMessage]=useState("");
+  const [error,setError]=useState("");
+  const call=<T,>(action:string,payload:object={})=>invoke<T>("wb_operations",{action,payload:{shopId,...payload}});
+  const field=(name:string,value:string)=>setForm(current=>({...current,[name]:value}));
+  async function run(action:string, work:()=>Promise<void>) {
+    if(busy)return;
+    setBusy(action);setError("");setMessage("");
+    try {await work()} catch(reason){setError(String(reason));} finally{setBusy("");}
+  }
+  function search() {
+    void run("search",async()=>{
+      setSubject(0);setAttributes(null);setValues({});setSubjects([]);
+      const result=await call<{data:Subject[]}>("product_subjects",{query});
+      if(!Array.isArray(result.data))throw Error("WB 未返回类目列表");
+      setSubjects(result.data);
+      if(!result.data.length)setMessage("未找到类目，可试试俄文关键词。");
+    });
+  }
+  function choose(id:number) {
+    setSubject(id);setAttributes(null);setValues({});
+    if(id)void run("attributes",async()=>{
+      const result=await call<{data:Characteristic[]}>("product_characteristics",{subjectId:id});
+      if(!Array.isArray(result.data))throw Error("WB 未返回类目属性");
+      setAttributes(result.data);
+    });
+  }
+  function submit() {
+    if(!attributes||!subject||pending||busy)return;
+    const vendorCode=form.vendorCode.trim();
+    if(!window.confirm("将向当前 WB 店铺提交商品 "+vendorCode+"，继续吗？"))return;
+    void run("submit",async()=>{
+      const characteristics=attributes.flatMap(attr=>{
+        const value=values[attr.charcID]?.trim();
+        if(!value)return [];
+        const converted=attr.charcType===4?Number(value):value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
+        if(typeof converted==="number" && !Number.isFinite(converted))throw Error("请填写有效数值："+attr.name);
+        return [{id:attr.charcID,value:converted}];
+      });
+      setPending(vendorCode);
+      try {
+        await call("product_create",{...form,vendorCode,subjectId:subject,characteristics,
+          length:Number(form.length),width:Number(form.width),height:Number(form.height),weight:Number(form.weight)});
+        setMessage("WB 已接收提交。商品卡异步创建，请按货号查询结果。");
+      }catch(reason) {
+        const detail=String(reason);
+        if(!/网络连接失败|无法解析响应|HTTP 5\d\d/.test(detail))setPending("");
+        throw Error(detail);
+      }
+    });
+  }
+  return <section className="wbo-panel">
+    <div className="wbo-heading"><h2>WB 新建商品</h2><button disabled={!!busy} onClick={close}>返回列表</button></div>
+    <form onSubmit={event=>{event.preventDefault();submit();}}>
+      <fieldset disabled={!!busy||!!pending} className="wbo-listing-form">
+        <legend>商品资料</legend>
+        <div className="wbo-toolbar">
+          <label>类目关键词<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="中文或俄文"/></label>
+          <button type="button" disabled={!query.trim()} onClick={search}>搜索类目</button>
+          <label>子类目<select value={subject} onChange={e=>choose(Number(e.target.value))}>
+            <option value={0}>选择子类目</option>{subjects.map(row=><option key={row.subjectID} value={row.subjectID}>{[row.parentName,row.subjectName,row.subjectID].filter(Boolean).join(" · ")}</option>)}
+          </select></label>
+          {subject>0 && attributes===null && <button type="button" onClick={()=>choose(subject)}>重新读取属性</button>}
+        </div>
+        <div className="wbo-listing-grid">{listingFields.map(([name,label])=>{
+          const dimension=["length","width","height","weight"].includes(name);
+          return <label key={name}>{label}<input value={form[name]??""} onChange={e=>field(name,e.target.value)}
+            required={name!=="brand"&&name!=="techSize"} type={dimension?"number":"text"}
+            min={dimension?(name==="weight"?"0.001":"1"):undefined}
+            step={dimension?(name==="weight"?"any":"1"):undefined}
+            maxLength={name==="title"?60:name==="vendorCode"?72:undefined}/></label>;
+        })}</div>
+        <div className="wbo-toolbar">
+          <label>商品条码<input required value={form.barcode??""} onChange={e=>field("barcode",e.target.value)}/></label>
+          <button type="button" onClick={()=>void run("barcode",async()=>{
+            const result=await call<{data:string[]}>("product_barcode");
+            if(!result.data?.[0])throw Error("WB 未返回条码");
+            field("barcode",result.data[0]);
+          })}>生成 WB 条码</button>
+        </div>
+        <label>商品描述<textarea value={form.description??""} onChange={e=>field("description",e.target.value)}/></label>
+        {attributes && attributes.length>0 && <><h3>类目属性</h3><div className="wbo-listing-grid">{attributes.map(attr=>
+          <label key={attr.charcID}>{attr.name}{attr.unitName?"（"+attr.unitName+"）":""}{attr.required?" *":""}
+            {attr.charcType===4?<input type="number" step="any" required={attr.required} value={values[attr.charcID]??""}
+              onChange={e=>setValues(old=>({...old,[attr.charcID]:e.target.value}))}/>:
+            <textarea required={attr.required} rows={1} placeholder={attr.maxCount===1?"":"多个值每行一个"} value={values[attr.charcID]??""}
+              onChange={e=>setValues(old=>({...old,[attr.charcID]:e.target.value}))}/>}
+          </label>)}</div></>}
+        <button className="primary" disabled={!attributes||!subject||!!pending} type="submit">提交商品卡</button>
+      </fieldset>
+    </form>
+    {busy&&<p role="status">正在与 WB 同步…</p>}
+    {error&&<p role="alert" className="wbo-error">{error}</p>}
+    {message&&<p role="status">{message}</p>}
+    {pending&&<div className="wbo-toolbar"><span>已尝试提交货号 {pending}</span>
+      <button disabled={!!busy} onClick={()=>void run("status",async()=>{
+        const card=await call<Card|null>("product_listing_status",{vendorCode:pending});
+        if(card)open(card);
+        else setMessage("暂未查到商品卡。WB 同步可能需要 30 分钟，可在 WB 卖家后台检查创建错误。");
+      })}>查询创建结果</button></div>}
+  </section>;
+}
+
 export function WbProductEditor({ shopId }: { shopId: string }) {
+  const [listing,setListing]=useState(false);
   const [query, setQuery] = useState("");
   const [pageQuery, setPageQuery] = useState("");
   const [catalog,setCatalog] = useState<Catalog>({cards:[],updatedAt:""});
@@ -138,11 +258,12 @@ export function WbProductEditor({ shopId }: { shopId: string }) {
     setNewUrl("");
   }
 
+  if(listing) return <WbProductListing shopId={shopId} close={()=>setListing(false)} open={result=>{setDraft(result);setListing(false);setNotice("商品卡已创建，可以添加图片。");}}/>;
   return <>
     {error && <p className="wbo-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {!card ? <section className="wbo-panel">
-      <div className="wbo-heading"><h2>商品列表</h2><div className="wbo-actions"><small>{catalog.updatedAt ? "缓存更新 " + new Date(catalog.updatedAt).toLocaleString("zh-CN") : "首次读取需内容权限"}</small><button disabled={busy} onClick={()=>void load(true)}>更新商品</button></div></div>
+      <div className="wbo-heading"><h2>商品列表</h2><div className="wbo-actions"><small>{catalog.updatedAt ? "缓存更新 " + new Date(catalog.updatedAt).toLocaleString("zh-CN") : "首次读取需内容权限"}</small><button disabled={busy} onClick={()=>void load(true)}>更新商品</button><button className="primary" onClick={()=>setListing(true)}>新建商品</button></div></div>
       <form className="wbo-actions" onSubmit={event => { event.preventDefault(); setPageQuery(query.trim());setPage(0); }}>
         <input aria-label="搜索商品" placeholder="输入 WB 商品 ID、货号或条码" value={query} onChange={event => setQuery(event.target.value)}/>
         <button disabled={busy}>搜索</button>

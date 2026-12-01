@@ -3564,6 +3564,39 @@ async fn campaign_control(
 }
 
 #[tauri::command]
+async fn create_cpc_campaign(shop_id:String, title:String, weekly_budget_rub:f64, placement:String, state:State<'_,AppState>) -> Result<String,String> {
+    let owned=state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let title=title.trim();
+        let budget=(weekly_budget_rub*1_000_000.0).round();
+        if title.is_empty() || !budget.is_finite() || budget<10_000.0 || budget>=i64::MAX as f64 {
+            return Err("请输入活动名称和有效的卢布周预算".into());
+        }
+        let strategy=match placement.as_str(){
+            "PLACEMENT_TOP_PROMOTION"=>"TOP_MAX_CLICKS",
+            "PLACEMENT_SEARCH_AND_CATEGORY"=>"MAX_CLICKS",
+            _=>return Err("投放位置无效".into()),
+        };
+        let verify_shop=|| -> Result<(),String> {
+            if *owned.active_shop_id.lock().map_err(|_| "店铺状态锁异常")? != shop_id {
+                return Err("当前店铺已切换".into());
+            }
+            Ok(())
+        };
+        verify_shop()?;
+        let c=db(&owned)?;
+        let token=performance_token(&c)?;
+        verify_shop()?;
+        let response=performance_mutation("POST","/api/client/campaign/cpc/v2/product",&token,
+            &serde_json::json!({"title":title,"weeklyBudget":(budget as i64).to_string(),
+              "placement":placement,"productAutopilotStrategy":strategy,"autoIncreasePercent":0}))?;
+        let id=json_text(response.get("campaignId"));
+        if id.is_empty() {return Err("Ozon 未返回活动 ID，请刷新活动清单核对".into());}
+        Ok(id)
+    }).await.map_err(|e|e.to_string())?
+}
+
+#[tauri::command]
 async fn campaign_inventory(state: State<'_, AppState>) -> Result<Vec<CampaignInventoryRow>, String> {
     let owned = background_state(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -14454,6 +14487,7 @@ pub fn run() {
             campaign_monitor,
             campaign_control,
             campaign_inventory,
+            create_cpc_campaign,
             campaign_ai_analysis,
             products,
             inventory,

@@ -1133,6 +1133,7 @@ pub async fn wb_operations(
             "ad_cost_daily" => ad_cost_daily(&c, shop, &payload),
             "ad_product_attribution" => ad_product_attribution(&c, shop, &payload),
             "ad_keywords" => search_cluster_stats(&c, shop, &payload),
+            "product_subjects" | "product_characteristics" | "product_barcode" | "product_create" | "product_listing_status" |
             "product_catalog" | "product_catalog_refresh" | "product_cards" | "product_detail" | "product_update" | "product_media" =>
                 super::wb_product_editor::run(&c, shop, &action, &payload),
             "inventory_options" => super::wb_inventory::options(&c, shop, &payload),

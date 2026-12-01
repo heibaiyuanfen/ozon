@@ -1182,6 +1182,39 @@ function SelectedCampaignTrend({daily, selected, range, currency}: {
     <p className="ozon-selection-coverage">所选活动在此区间暂无每日投放数据。</p>;
 }
 
+
+function CreateOzonCampaign({shopId, close, created}: {shopId:string; close:()=>void; created:(id:string)=>void}) {
+  const [title,setTitle]=useState("");
+  const [budget,setBudget]=useState("");
+  const [placement,setPlacement]=useState("PLACEMENT_SEARCH_AND_CATEGORY");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function submit() {
+    const weeklyBudgetRub=Number(budget);
+    if(busy||!title.trim()||!Number.isFinite(weeklyBudgetRub)||weeklyBudgetRub<=0)return;
+    setBusy(true);
+    setError("");
+    try {
+      const id=await invoke<string>("create_cpc_campaign",{shopId,title,weeklyBudgetRub,placement});
+      created(id);
+    } catch(error) {setError(String(error)+"。若请求超时，请先刷新活动清单核对。");}
+    finally {setBusy(false);}
+  }
+  return <div className="wbo-overlay"><form className="wbo-dialog ozon-create-campaign" role="dialog" aria-modal="true" aria-label="新建 CPC 广告"
+    onSubmit={e=>{e.preventDefault();void submit();}}>
+    <h2>新建 CPC 广告</h2>
+    <label>活动名称<input autoFocus required value={title} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label>
+    <label>周预算（₽）<input type="number" required min="0.01" step="0.01" value={budget} disabled={busy} onChange={e=>setBudget(e.target.value)}/></label>
+    <label>投放位置<select value={placement} disabled={busy} onChange={e=>setPlacement(e.target.value)}>
+      <option value="PLACEMENT_SEARCH_AND_CATEGORY">搜索与推荐</option><option value="PLACEMENT_TOP_PROMOTION">搜索</option>
+    </select></label>
+    <p>使用最大点击量策略。创建后可在 Ozon Seller 添加商品，再单独启用活动。</p>
+    {error&&<p role="alert">{error}</p>}
+    <div className="wbo-actions"><button type="button" disabled={busy} onClick={close}>取消</button>
+      <button type="submit" disabled={busy}>{busy?"正在创建…":"创建活动"}</button></div>
+  </form></div>;
+}
+
 function Advertising({
   data,
   currency,
@@ -1216,6 +1249,8 @@ function Advertising({
     ["products", "单品分析"],
   ] as const;
   const [module, setModule] = useState<(typeof modules)[number][0]>("campaigns");
+  const [showCreate,setShowCreate]=useState(false);
+  const [createdId,setCreatedId]=useState("");
   const [campaignQuery, setCampaignQuery] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [monitorId, setMonitorId] = useState<string | null>(null);
@@ -1346,9 +1381,13 @@ function Advertising({
       <section className="card campaigns ozon-campaign-list">
         <div className="card-title">
           广告活动
+          <button className="ozon-ad-button" disabled={!shopId || inventoryBusy || batchBusy} onClick={()=>{setCreatedId("");setShowCreate(true);}}>新建 CPC 广告</button>
+          <a href="https://seller.ozon.ru/" target="_blank" rel="noreferrer">前往 Ozon Seller 管理活动</a>
           <label className="search"><Search size={15}/><input value={campaignQuery} onChange={e=>setCampaignQuery(e.target.value)} placeholder="搜索活动名称或 ID"/></label>
           <button className="ozon-ad-button" disabled={inventoryBusy || batchBusy} onClick={()=>void loadCampaignInventory()}>刷新活动清单</button>
         </div>
+        {createdId&&<p role="status">Ozon 已创建活动，ID {createdId}。</p>}
+        {showCreate&&<CreateOzonCampaign shopId={shopId} close={()=>setShowCreate(false)} created={id=>{setCreatedId(id);setShowCreate(false);setCampaignQuery(id);void loadCampaignInventory();}}/>}
         {!crossBorder && batchMessage && <p role="status">{batchMessage}</p>}
         <div className="ozon-ad-table"><table>
           <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>

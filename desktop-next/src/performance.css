@@ -116,3 +116,5 @@
 .ozon-ad-table tr[data-selected="true"] td { background: #edf4ff; }
 
 .ozon-selection-chart { width: 100%; height: 340px; margin-top: 16px; }
+
+.ozon-create-campaign label{display:grid;gap:6px}.ozon-create-campaign input,.ozon-create-campaign select{padding:8px;border:1px solid #dbe4f2;border-radius:7px}

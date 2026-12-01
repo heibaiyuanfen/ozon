@@ -2927,3 +2927,12 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 - cargo check --locked、Rust 测试（276 通过、11 忽略）、pnpm build 与正式 Release 构建均通过。
 - 根目录 EXE 已覆盖并启动，大小、修改时间及 SHA-256 与 Release 一致。37,209,088 字节，2026-11-30 20:36:50，D5C8B25409705E37A4460DD41EF720FF5192092805481841FDFEC3615C370CD0。
 - 已确认 tauri.localhost 内嵌前端和采购合同页面加载，Word 与 PDF 导出入口可见。
+
+### 2026-12-01 · Ozon CPC 广告创建
+
+- 活动与预算新增通过 Performance API 创建 CPC 活动及进入 Ozon Seller 管理的入口。Cargo 检查、广告历史测试、TypeScript/Vite、正式 Release 构建通过。根目录已覆盖并发起启动，大小 37104640 字节，SHA-256 860437152E691F2061B7368243A48B275F3E7A1C18CBF79F35048DE4BBC30425。桌面验收被停止，未提交真实创建请求。
+
+### 2026-12-01 · WB 商品中心新建商品
+
+- 新增类目搜索、属性输入、条码获取、异步创建商品卡和货号状态查询。确认商品卡后跳转到现有图片及资料编辑。
+- Cargo 检查、WB 测试、TypeScript/Vite 和正式 Tauri Release 构建通过。根目录启动器已覆盖并发起启动，大小 37184000 字节，SHA-256 880F96B7A160D913FCBD30CF58978ED4DD3A05089010500DE87B52663E2F92C9。桌面操作被用户停止，未完成可见验收或提交真实商品。

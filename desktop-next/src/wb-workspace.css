@@ -63,3 +63,5 @@
 .wbo-ad-product img{width:40px;height:52px;object-fit:contain;border-radius:5px}
 .wbo-ad-bid input{width:88px}
 .wbo-ad-bid button{white-space:nowrap}
+
+.wbo-listing-form{border:0;margin:14px 0;padding:0;min-width:0;display:grid;gap:14px}.wbo-listing-form legend{padding:0;font-weight:650}.wbo-listing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.wbo-listing-form .primary{justify-self:start}.wbo-listing-form textarea{resize:vertical}

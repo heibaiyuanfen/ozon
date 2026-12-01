@@ -37,6 +37,52 @@ fn media_urls(card: &Value) -> Result<Vec<Value>, String> {
     }).collect()
 }
 
+
+fn product_listing(token: &str, action: &str, p: &Value) -> Result<Value, String> {
+    if action == "product_subjects" {
+        let term=p["query"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.len()<=240).ok_or("请输入类目关键词")?;
+        let encoded=term.bytes().map(|b| format!("%{b:02X}")).collect::<Vec<_>>().join("");
+        return request(token,"content-api",&format!("/content/v2/object/all?locale=zh&limit=50&name={encoded}"),None);
+    }
+    if action == "product_barcode" {
+        return send(token,"/content/v2/barcodes",json!({"count":1}));
+    }
+    let text = |key:&str| p[key].as_str().unwrap_or("").trim();
+    let vendor=text("vendorCode");
+    if action == "product_listing_status" || action == "product_create" {
+        if vendor.is_empty() || vendor.chars().count()>72 {return Err("请输入有效的卖家货号（最多 72 字符）".into());}
+        let result=cards(token,vendor,&Value::Null)?;
+        let existing=result["cards"].as_array().ok_or("WB 未返回商品列表")?.iter()
+            .find(|row|row["vendorCode"].as_str().is_some_and(|s|s.eq_ignore_ascii_case(vendor)));
+        if action == "product_listing_status" {return Ok(existing.cloned().unwrap_or(Value::Null));}
+        if existing.is_some() {return Err("当前店铺已存在这个卖家货号".into());}
+    }
+    let subject=p["subjectId"].as_u64().filter(|n| *n>0).ok_or("请选择商品子类目")?;
+    if action == "product_characteristics" {
+        return request(token,"content-api",&format!("/content/v2/object/charcs/{subject}?locale=zh"),None);
+    }
+    let title=text("title");
+    if title.is_empty() || title.chars().count()>60 {return Err("标题须为 1–60 个字符".into());}
+    let size=text("techSize");
+    let barcode=text("barcode");
+    if barcode.is_empty() || barcode.chars().any(char::is_whitespace) {return Err("请填写有效条码".into());}
+    let dimension=|key:&str|p[key].as_u64().filter(|n| *n>0 && *n<=u32::MAX as u64).ok_or("请填写正整数包装尺寸");
+    let weight=p["weight"].as_f64().filter(|n|*n>0.0).ok_or("请填写正数包装重量")?;
+    let attributes=p["characteristics"].as_array().ok_or("商品属性格式无效")?;
+    let mut ids=std::collections::HashSet::new();
+    if !attributes.iter().all(|attr|attr["id"].as_u64().is_some_and(|id|id>0&&ids.insert(id)) &&
+        (attr["value"].as_f64().is_some() || attr["value"].as_array().is_some_and(|values|
+            !values.is_empty() && values.iter().all(|v|v.as_str().is_some_and(|s|!s.trim().is_empty()))))) {
+        return Err("商品属性必须为数值或非空文本列表".into());
+    }
+    let mut size_data=json!({"skus":[barcode]});
+    if !size.is_empty() {size_data["techSize"]=json!(size);}
+    let variant=json!({"vendorCode":vendor,"title":title,"description":text("description"),"brand":text("brand"),
+        "dimensions":{"length":dimension("length")?,"width":dimension("width")?,"height":dimension("height")?,"weightBrutto":weight},
+        "characteristics":attributes,"sizes":[size_data]});
+    send(token,"/content/v2/cards/upload",json!([{"subjectID":subject,"variants":[variant]}]))
+}
+
 pub(super) fn run(c: &Connection, shop: &str, action: &str, p: &Value) -> Result<Value, String> {
     if action == "product_catalog" || action == "product_catalog_refresh" {
         c.execute_batch("CREATE TABLE IF NOT EXISTS wb_product_catalog(shop_id TEXT PRIMARY KEY, body TEXT NOT NULL)")
@@ -72,6 +118,9 @@ pub(super) fn run(c: &Connection, shop: &str, action: &str, p: &Value) -> Result
         return Ok(data);
     }
     let (_, token) = wb_shop_center::active_token(c, shop)?;
+    if matches!(action,"product_subjects" | "product_characteristics" | "product_barcode" | "product_create" | "product_listing_status") {
+        return product_listing(&token, action, p);
+    }
     if action == "product_cards" {
         let data = cards(&token, p["query"].as_str().unwrap_or(""), &p["cursor"])?;
         if !data["cards"].is_array() {
