@@ -1,3 +1,4 @@
+import type { FreightQuoteItem } from "./FreightQuotePage";
 import { useState } from "react";
 import { FileInput, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
@@ -135,7 +136,7 @@ function format(value: number | null, unit: string) {
   return value.toFixed(2) + " " + unit;
 }
 
-export function NewProductProfitPage({ shopId, range }: { shopId: string; range: DateRange }) {
+export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId: string; range: DateRange; onFreightQuote: (item:FreightQuoteItem)=>void }) {
   const storageKey = "ozon:new-product-profit:" + shopId;
   const [stored] = useState(() => {
     try {
@@ -322,6 +323,13 @@ export function NewProductProfitPage({ shopId, range }: { shopId: string; range:
           onClick={() => void openPurchaseOrders()}><FileInput aria-hidden="true" />从采购单载入</button>
         <button type="button" className="profit-button" disabled={loadingOrder || catalogBusy}
           onClick={() => { setCatalogQuery(""); void searchCatalog(""); }}><FileInput aria-hidden="true" />从商品中心导入</button>
+        <button type="button" className="profit-button" disabled={!product.name.trim()}
+          onClick={()=>onFreightQuote({
+            productName:product.name.trim(),sku:"",imageUrl:"",
+            packageLengthCm:input.length,packageWidthCm:input.width,packageHeightCm:input.height,unitWeightKg:input.weight,
+            unitsPerCarton:input.count,cartonLengthCm:input.cartonLength,cartonWidthCm:input.cartonWidth,cartonHeightCm:input.cartonHeight,
+            cartonWeightKg:r.cartonWeight===null?"":String(Number(r.cartonWeight.toFixed(6))),cartonCount:"",note:"",
+          })}><FileInput aria-hidden="true" />生成物流询价表</button>
         <button type="button" className="profit-button profit-button-primary" disabled={!stored.readable || !product.name.trim()} onClick={save}><Save aria-hidden="true" />保存</button>
         <button type="button" className="profit-button profit-button-danger" disabled={!activeId} onClick={() => setConfirmDelete(true)}><Trash2 aria-hidden="true" />删除</button>
       </div>

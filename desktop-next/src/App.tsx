@@ -119,7 +119,7 @@ import { AdAttributionPage } from "./AdAttributionPage";
 import { PurchaseContractPage } from "./PurchaseContractPage";
 import { ProcurementBoard } from "./ProcurementBoard";
 import { PurchaseOrderPage } from "./PurchaseOrderPage";
-import { FreightQuotePage } from "./FreightQuotePage";
+import { FreightQuotePage, type FreightQuoteItem } from "./FreightQuotePage";
 import { ProductMasterPage } from "./ProductMasterPage";
 import { WbWorkspace, type WbSection } from "./WbWorkspace";
 import { PackingDocumentsPage } from "./PackingDocumentsPage";
@@ -1298,6 +1298,17 @@ function Advertising({
     } catch (error) { setBatchMessage(`批量操作失败：${String(error)}`); }
     finally { setBatchProgress(""); setBatchBusy(false); }
   };
+  const [exportingAll,setExportingAll]=useState(false);
+  const [exportResult,setExportResult]=useState<{message:string;error?:boolean}>();
+  async function exportAllAds() {
+    if (exportingAll || !shopId) return;
+    setExportingAll(true);setExportResult(undefined);
+    try {
+      const path=await invoke<string>("export_all_ozon_ads",{shopId,range:reportingRange});
+      setExportResult({message:"广告 JSON 已导出到 "+path});
+    } catch(error) {setExportResult({message:String(error),error:true});}
+    finally {setExportingAll(false);}
+  }
   const inventoryById = new Map(inventoryRows.map(row => [row.id,row]));
   const statsById = new Map((statsCurrent ? data.campaigns : []).map(row => [row.id,row]));
   const activityRows = [...new Set([...statsById.keys(),...inventoryById.keys()])].map(id=>{
@@ -1385,7 +1396,9 @@ function Advertising({
           <a href="https://seller.ozon.ru/" target="_blank" rel="noreferrer">前往 Ozon Seller 管理活动</a>
           <label className="search"><Search size={15}/><input value={campaignQuery} onChange={e=>setCampaignQuery(e.target.value)} placeholder="搜索活动名称或 ID"/></label>
           <button className="ozon-ad-button" disabled={inventoryBusy || batchBusy} onClick={()=>void loadCampaignInventory()}>刷新活动清单</button>
+          <button className="ozon-ad-button" disabled={exportingAll || refreshing || !shopId} onClick={()=>void exportAllAds()}>{exportingAll?"正在导出…":"导出全部广告 JSON"}</button>
         </div>
+        {exportResult&&<p role={exportResult.error?"alert":"status"}>{exportResult.message}</p>}
         {createdId&&<p role="status">Ozon 已创建活动，ID {createdId}。</p>}
         {showCreate&&<CreateOzonCampaign shopId={shopId} close={()=>setShowCreate(false)} created={id=>{setCreatedId(id);setShowCreate(false);setCampaignQuery(id);void loadCampaignInventory();}}/>}
         {!crossBorder && batchMessage && <p role="status">{batchMessage}</p>}
@@ -1801,6 +1814,8 @@ function CampaignEffectChart({ data }: { data: Array<{ label: string; spend: num
 }
 
 export function App() {
+  const [keepProfitDraft,setKeepProfitDraft]=useState(false);
+  const [freightQuoteProduct,setFreightQuoteProduct]=useState<FreightQuoteItem>();
   const [experimentSeed, setExperimentSeed] = useState<ExperimentSeed | undefined>();
   const [inventoryAlert, setInventoryAlert] = useState<InventoryAlertState | null>(null);
   useEffect(() => {
@@ -2071,7 +2086,7 @@ export function App() {
             {page === "growth_center" && <GrowthCenterPage key={activeShop?.id} range={range} currency={currency} shopName={activeShop?.name || "当前店铺"} crossBorder={activeShop?.kind === "cross_border"} shopId={activeShop?.id || ""} />}{" "}
             {page === "product_analysis" && <ProductAnalysisPage currency={currency} shopId={activeShop?.id || ""} />}{" "}
             {page === "local_selection" && <LocalSelectionPage />}
-            {page === "new_product_profit" && <NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} />}
+            {(page === "new_product_profit" || (page === "freight_quotes" && keepProfitDraft)) && <div hidden={page !== "new_product_profit"}><NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} onFreightQuote={product=>{setKeepProfitDraft(true);setFreightQuoteProduct(product);setPage("freight_quotes");}} /></div>}
             {page === "selection_library" && <SelectionLibraryPage key={activeShop?.id} shopId={activeShop?.id || ""} />}{" "}
             {page === "competitor_shop" && <CompetitorShopPage key={activeShop?.id} />}{" "}
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
@@ -2079,7 +2094,7 @@ export function App() {
             {page === "daily_tasks" && <DailyTaskCenter key={activeShop?.id} />}
             {page === "contracts" && <PurchaseContractPage />}
             {page === "procurement_board" && <ProcurementBoard key={activeShop?.id} shopId={activeShop?.id || ""} />}{page === "purchase_orders" && <PurchaseOrderPage />}
-            {page === "freight_quotes" && <FreightQuotePage />}
+            {page === "freight_quotes" && <FreightQuotePage product={freightQuoteProduct} onProductReceived={()=>setFreightQuoteProduct(undefined)} />}
             {page === "mind_map" && <MindMapPage shopId={activeShop?.id || ""} />}{" "}
             {page === "inventory" && (
               <InventoryPage

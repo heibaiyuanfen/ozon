@@ -1,19 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FileDown, FilePlus2, Image as ImageIcon, Plus, Save, Trash2, Truck } from "lucide-react";
 import "./freight-quotes.css";
 
-type Item = { imageUrl:string; productName:string; sku:string; packageLengthCm:string; packageWidthCm:string; packageHeightCm:string; unitWeightKg:string; unitsPerCarton:string; cartonLengthCm:string; cartonWidthCm:string; cartonHeightCm:string; cartonWeightKg:string; cartonCount:string; note:string };
+export type FreightQuoteItem = { imageUrl:string; productName:string; sku:string; packageLengthCm:string; packageWidthCm:string; packageHeightCm:string; unitWeightKg:string; unitsPerCarton:string; cartonLengthCm:string; cartonWidthCm:string; cartonHeightCm:string; cartonWeightKg:string; cartonCount:string; note:string };
 type PurchaseOption = { id: number; orderNo: string; title: string; orderDate: string };
-type Form = { sourceOrderNo?: string; inquiryNo:string; title:string; route:string; destination:string; contact:string; note:string; items:Item[] };
+type Form = { sourceOrderNo?: string; inquiryNo:string; title:string; route:string; destination:string; contact:string; note:string; items:FreightQuoteItem[] };
 const key="ozon-freight-quote-draft-v1", today=()=>new Date().toISOString().slice(0,10).replaceAll("-","");
-const emptyItem=():Item=>({imageUrl:"",productName:"",sku:"",packageLengthCm:"",packageWidthCm:"",packageHeightCm:"",unitWeightKg:"",unitsPerCarton:"",cartonLengthCm:"",cartonWidthCm:"",cartonHeightCm:"",cartonWeightKg:"",cartonCount:"",note:""});
+const emptyItem=():FreightQuoteItem=>({imageUrl:"",productName:"",sku:"",packageLengthCm:"",packageWidthCm:"",packageHeightCm:"",unitWeightKg:"",unitsPerCarton:"",cartonLengthCm:"",cartonWidthCm:"",cartonHeightCm:"",cartonWeightKg:"",cartonCount:"",note:""});
 const blank=():Form=>({inquiryNo:`XJ-${today()}-001`,title:"物流询价",route:"中国 → 俄罗斯",destination:"",contact:"",note:"",items:[emptyItem()]});
 const n=(value:string)=>{const parsed=Number(value);return Number.isFinite(parsed)?parsed:0};
 const fmt=(value:number,digits=2)=>value?value.toLocaleString("zh-CN",{minimumFractionDigits:digits,maximumFractionDigits:digits}):"—";
 
-export function FreightQuotePage(){
+export function FreightQuotePage({product, onProductReceived}: {product?:FreightQuoteItem;onProductReceived?:()=>void}){
   const [form,setForm]=useState<Form>(()=>{try{return JSON.parse(localStorage.getItem(key)||"")||blank()}catch{return blank()}}),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+  const receivedProduct=useRef<FreightQuoteItem | undefined>(undefined);
+  useEffect(()=>{
+    if (!product || receivedProduct.current===product) return;
+    receivedProduct.current=product;
+    setForm(current=>({
+      ...current,
+      items:[...current.items.filter(row=>Object.values(row).some(value=>value.trim())),product],
+    }));
+    setMessage("已带入新品测算的包装与装箱资料，请填写实际箱数后导出。");
+    onProductReceived?.();
+  },[product,onProductReceived]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOption[]>([]);
   const [purchaseId, setPurchaseId] = useState("");
   const [loadingOrders, setLoadingOrders] = useState(true);
@@ -32,12 +43,12 @@ export function FreightQuotePage(){
     if (!purchaseId || importing) return;
     setImporting(true);
     try {
-      const order = await invoke<{ orderNo: string; title: string; items: Partial<Item>[] }>(
+      const order = await invoke<{ orderNo: string; title: string; items: Partial<FreightQuoteItem>[] }>(
         "purchase_order_command", { command: "detail", id: Number(purchaseId), payload: null },
       );
       const items = order.items.map(source => {
         const row = emptyItem();
-        for (const field of Object.keys(row) as (keyof Item)[]) {
+        for (const field of Object.keys(row) as (keyof FreightQuoteItem)[]) {
           row[field] = String(source[field] ?? "");
         }
         return row;
@@ -63,11 +74,11 @@ export function FreightQuotePage(){
   }
   useEffect(()=>{const timer=window.setTimeout(()=>localStorage.setItem(key,JSON.stringify(form)),500);return()=>window.clearTimeout(timer)},[form]);
   const set=<K extends keyof Form>(field:K,value:Form[K])=>setForm(old=>({...old,[field]:value}));
-  const item=(index:number,field:keyof Item,value:string)=>setForm(old=>({...old,items:old.items.map((row,i)=>i===index?{...row,[field]:value}:row)}));
+  const item=(index:number,field:keyof FreightQuoteItem,value:string)=>setForm(old=>({...old,items:old.items.map((row,i)=>i===index?{...row,[field]:value}:row)}));
   const totals=useMemo(()=>form.items.reduce((sum,row)=>{const cartons=n(row.cartonCount),quantity=n(row.unitsPerCarton)*cartons,weight=n(row.cartonWeightKg)*cartons,volume=n(row.cartonLengthCm)*n(row.cartonWidthCm)*n(row.cartonHeightCm)/1e6*cartons;return{cartons:sum.cartons+cartons,quantity:sum.quantity+quantity,weight:sum.weight+weight,volume:sum.volume+volume}}, {cartons:0,quantity:0,weight:0,volume:0}),[form.items]);
   const density=totals.volume?totals.weight/totals.volume:0;
   const save=()=>{localStorage.setItem(key,JSON.stringify(form));setMessage("配货询价草稿已保存到本机")};
-  const exportExcel=async()=>{setBusy(true);setMessage("正在生成 Excel 并下载产品图片…");try{const result=await invoke<{path:string;embeddedImages:number;totalImages:number}>("freight_quote_command",{command:"export_excel",payload:{...form,note:[form.sourceOrderNo ? "来源采购单 "+form.sourceOrderNo : "",form.note].filter(Boolean).join(" · ")}});setMessage(`Excel 已导出：${result.path}；成功嵌入 ${result.embeddedImages}/${result.totalImages} 张产品图片。`)}catch(error){setMessage(`导出失败：${String(error)}`)}finally{setBusy(false)}};
+  const exportExcel=async()=>{if(form.items.some(row=>row.productName.trim() && (!Number.isInteger(n(row.cartonCount)) || n(row.cartonCount)<=0))){setMessage("请填写每个产品的实际箱数（正整数）。");return;}setBusy(true);setMessage("正在生成 Excel 并下载产品图片…");try{const result=await invoke<{path:string;embeddedImages:number;totalImages:number}>("freight_quote_command",{command:"export_excel",payload:{...form,note:[form.sourceOrderNo ? "来源采购单 "+form.sourceOrderNo : "",form.note].filter(Boolean).join(" · ")}});setMessage(`Excel 已导出：${result.path}；成功嵌入 ${result.embeddedImages}/${result.totalImages} 张产品图片。`)}catch(error){setMessage(`导出失败：${String(error)}`)}finally{setBusy(false)}};
   return <div className="fq-page">
     <header className="fq-hero"><div><span>FREIGHT QUOTATION</span><h1>物流询价配货表</h1><p>整理产品包装与整票货物数据，生成带图片和公式的 Excel 发给物流商询价。</p></div><div><button onClick={()=>{setForm(blank());setMessage("已新建配货表")}}><FilePlus2/>新建</button><button onClick={save}><Save/>保存草稿</button><button className="primary" disabled={busy} onClick={()=>void exportExcel()}><FileDown/>{busy?"正在生成…":"导出 Excel"}</button></div></header>
     <section className="fq-card fq-meta">
@@ -92,4 +103,4 @@ export function FreightQuotePage(){
   </div>
 }
 
-function Triple({row,keys,change}:{row:Item;keys:(keyof Item)[];change:(key:keyof Item,value:string)=>void}){return <div className="fq-triple">{keys.map((key,index)=><input key={key} value={row[key]} onChange={e=>change(key,e.target.value)} placeholder={["长","宽","高"][index]}/>)}</div>}
+function Triple({row,keys,change}:{row:FreightQuoteItem;keys:(keyof FreightQuoteItem)[];change:(key:keyof FreightQuoteItem,value:string)=>void}){return <div className="fq-triple">{keys.map((key,index)=><input key={key} value={row[key]} onChange={e=>change(key,e.target.value)} placeholder={["长","宽","高"][index]}/>)}</div>}

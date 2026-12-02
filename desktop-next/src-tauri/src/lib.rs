@@ -3922,6 +3922,63 @@ fn export_campaign_ad_json(
     write_analysis_json(input, &state.data_dir, Some("广告数据"))
 }
 
+#[tauri::command]
+async fn export_all_ozon_ads(shop_id: String, range: DateRange, state: State<'_, AppState>) -> Result<String, String> {
+    let owned = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let from = range.from.parse::<chrono::NaiveDate>().map_err(|_| "开始日期无效")?;
+        let to = range.to.parse::<chrono::NaiveDate>().map_err(|_| "结束日期无效")?;
+        if from > to { return Err("日期范围无效".into()); }
+        let c = db(&owned)?;
+        if *owned.active_shop_id.lock().map_err(|_| "店铺状态锁异常")? != shop_id {
+            return Err("店铺已切换，请重新导出".into());
+        }
+        let mut stmt = c.prepare(
+            "SELECT a.day,a.campaign_id,a.campaign_name,a.sku,p.offer_id,p.name,
+                a.impressions,a.clicks,a.cart_adds,a.orders,a.revenue,a.spend,a.source,a.updated_at
+             FROM ad_daily a LEFT JOIN products p ON p.sku=a.sku
+             WHERE a.day BETWEEN ?1 AND ?2 ORDER BY a.day,a.campaign_id,a.sku"
+        ).map_err(|e| e.to_string())?;
+        let mut campaign_daily = Vec::new();
+        let mut sku_daily = Vec::new();
+        for row in stmt.query_map(params![range.from,range.to], |r| {
+            let sku = r.get::<_,String>(3)?;
+            Ok((sku.is_empty(), serde_json::json!({
+                "date":r.get::<_,String>(0)?,"campaignId":r.get::<_,String>(1)?,
+                "campaignName":r.get::<_,Option<String>>(2)?,"sku":(!sku.is_empty()).then_some(sku),
+                "offerId":r.get::<_,Option<String>>(4)?,"productName":r.get::<_,Option<String>>(5)?,
+                "impressions":r.get::<_,i64>(6)?,"clicks":r.get::<_,i64>(7)?,"cartAdds":r.get::<_,i64>(8)?,
+                "adOrders":r.get::<_,i64>(9)?,"attributedRevenue":r.get::<_,f64>(10)?,"spend":r.get::<_,f64>(11)?,
+                "source":r.get::<_,Option<String>>(12)?,"syncedAt":r.get::<_,Option<String>>(13)?
+            })))
+        }).map_err(|e| e.to_string())? {
+            let (campaign_level, value) = row.map_err(|e| e.to_string())?;
+            if campaign_level { campaign_daily.push(value); } else { sku_daily.push(value); }
+        }
+        let mut stmt = c.prepare("SELECT campaign_id,name,state,payment_type,budget FROM campaigns ORDER BY campaign_id")
+            .map_err(|e| e.to_string())?;
+        let campaigns = stmt.query_map([], |r| Ok(serde_json::json!({
+            "campaignId":r.get::<_,String>(0)?,"name":r.get::<_,Option<String>>(1)?,
+            "state":r.get::<_,Option<String>>(2)?,"paymentType":r.get::<_,Option<String>>(3)?,
+            "budget":r.get::<_,Option<f64>>(4)?
+        }))).map_err(|e| e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e| e.to_string())?;
+        if campaign_daily.is_empty() && sku_daily.is_empty() {
+            return Err("该区间暂无广告统计，请先同步广告数据".into());
+        }
+        let now = chrono::Utc::now();
+        let payload = serde_json::json!({
+            "schemaVersion":1,"platform":"Ozon","shopId":shop_id,"from":from.to_string(),"to":to.to_string(),
+            "currency":"RUB","exportedAt":now.to_rfc3339(),"source":"localPerformanceSnapshot",
+            "notes":["活动日统计与商品日统计存在重叠，请分别汇总。","未返回的日期或商品不代表零。","活动档案是当前缓存，包含状态、计费方式和预算。"],
+            "counts":{"campaigns":campaigns.len(),"campaignDaily":campaign_daily.len(),"skuDaily":sku_daily.len()},
+            "campaigns":campaigns,"campaignDaily":campaign_daily,"skuDaily":sku_daily
+        });
+        write_analysis_json(ProductAnalysisJsonExport {
+            file_name:format!("ozon-ads-all-{from}-{to}-{}",now.format("%Y%m%d-%H%M%S-%3f")),payload
+        },&owned.data_dir,Some("广告数据"))
+    }).await.map_err(|e| e.to_string())?
+}
+
 fn write_analysis_json(
     input: ProductAnalysisJsonExport,
     data_dir: &Path,
@@ -14531,6 +14588,7 @@ pub fn run() {
             export_product_costs,
             export_product_analysis_json,
             export_campaign_ad_json,
+            export_all_ozon_ads,
             export_dataset,
             packing::export_packing_documents,
             packing::packing_drafts,
