@@ -2636,7 +2636,7 @@ export function ReportsPage({
     }
   };
   const visibleBreakdown = breakdown.filter(
-    (x) => !detailFilter || x.category === detailFilter,
+    (x) => !detailFilter || x.category === detailFilter || (detailFilter === "partner_services" && x.category === "acquiring"),
   );
   return (
     <>
@@ -2927,9 +2927,9 @@ export function ReportsPage({
                     "佣金、物流、广告及其他服务",
                   ],
                   [
-                    "其他收入/调整",
-                    m(data.otherAdjustments),
-                    "Cash Flow others",
+                    "服务费用重算",
+                    m(data.serviceRecalculations),
+                    "Finance 应计明细",
                   ],
                   [
                     "合计",
@@ -3029,16 +3029,18 @@ export function ReportsPage({
               </button>
               <button
                 onClick={() =>
-                  openMetric("销售/退货应计", "Ozon Finance API", [
+                  openMetric("销售和退货", "Ozon Finance API", [
+                    ["销售金额", m(data.salesReturns - data.partnerPrograms), "已扣除单列的合作伙伴计划"],
+                    ["合作伙伴计划", m(data.partnerPrograms), "commission.coinvestment"],
                     [
-                      "应计金额",
+                      "销售和退货合计",
                       m(data.salesReturns),
                       "accruals_for_sale 汇总",
                     ],
                     [
                       "Finance 记录",
                       `${data.financeOperations} 笔`,
-                      "当前月份",
+                      "当前报告期间",
                     ],
                   ])
                 }
@@ -3048,18 +3050,19 @@ export function ReportsPage({
               <button
                 onClick={() =>
                   openMetric("应计费用", "Ozon Finance API", [
-                    ["Finance 净额", m(data.financeNet), "amount 汇总"],
-                    [
-                      "减：销售/退货应计",
-                      m(-data.salesReturns),
-                      "accruals_for_sale",
-                    ],
-                    [
-                      "减：其他收入/调整",
-                      m(-data.otherAdjustments),
-                      "Cash Flow others",
-                    ],
-                    ["应计费用", m(data.accrualFees), "差额核算"],
+                    ["配送服务", m(data.deliveryFees + data.returnFees), "配送与退货物流"],
+                    ["Ozon 代理佣金", m(data.commission), "销售与退款佣金"],
+                    ["合作伙伴服务", m(data.partnerServices + data.acquiring), "含合作伙伴末端配送和星星商品"],
+                    ["其他服务与罚款", m(data.penaltiesAdjustments), "其他服务及罚款"],
+                    ["赔偿与赔偿返还", m(data.compensation), "按应计类型归类"],
+                    ["推广和广告", m(data.financeAdvertising), "实际财务应计"],
+                    ["FBO 服务", m(data.storagePackaging), "仓储、包装及履约服务"],
+                    ["Ozon 配送服务", m(data.extraAccrualGroups?.ozon_delivery ?? 0), "已识别应计"],
+                    ["其他应计项目", m(data.otherFinanceFees), "含待确认类型和未拆分差额"],
+                    ["借贷和托收信贷", m(data.extraAccrualGroups?.financing ?? 0), "已识别应计"],
+                    ["Ozon Technologies", m(data.extraAccrualGroups?.ozon_technologies ?? 0), "已识别应计"],
+                    ["应计费用合计", m(data.accrualFees), "已排除单列的服务费用重算"],
+                    ["服务费用重算", m(data.serviceRecalculations), "计入 Finance 净额"],
                   ])
                 }
               >
@@ -3177,6 +3180,15 @@ export function ReportsPage({
               </button>
               <button onClick={() => openBreakdown("penalties")}>
                 罚款与调整<b>{m(data.penaltiesAdjustments)}</b>
+              </button>
+              <button onClick={() => openBreakdown("partner_services")}>
+                合作伙伴服务<b>{m(data.partnerServices + data.acquiring)}</b>
+              </button>
+              <button onClick={() => openBreakdown("service_recalculations")}>
+                服务费用重算<b>{m(data.serviceRecalculations)}</b>
+              </button>
+              <button onClick={() => openBreakdown("compensation")}>
+                赔偿与赔偿返还<b>{m(data.compensation)}</b>
               </button>
               <button onClick={() => openBreakdown("other")}>
                 其他 Finance 项目<b>{m(data.otherFinanceFees)}</b>
@@ -3311,8 +3323,8 @@ export function ReportsPage({
               </button>
             </div>
             <p>
-              Finance 恒等式：已结算净额 = 销售/退货应计 + 应计费用 +
-              其他收入/调整。Performance 广告仅用于经营趋势；Finance
+              Finance 恒等式：已结算净额 = 销售和退货 + 应计费用 +
+              服务费用重算。Cash Flow 其他收入/调整独立用于对账。Performance 广告仅用于经营趋势；Finance
               广告已包含在应计费用中，不会重复扣除。
             </p>
           </section>

@@ -583,6 +583,7 @@ struct BusinessReport {
     ad_spend: f64,
     finance_net: f64,
     sales_returns: f64,
+    partner_programs: f64,
     accrual_fees: f64,
     other_adjustments: f64,
     commission: f64,
@@ -601,6 +602,10 @@ struct BusinessReport {
     acquiring: f64,
     storage_packaging: f64,
     penalties_adjustments: f64,
+    partner_services: f64,
+    service_recalculations: f64,
+    compensation: f64,
+    extra_accrual_groups: std::collections::BTreeMap<String, f64>,
     other_finance_fees: f64,
     unallocated_finance_amount: f64,
     finance_operations: i64,
@@ -6813,7 +6818,25 @@ fn remove_competitor(id: i64, state: State<AppState>) -> Result<(), String> {
 
 fn finance_service_category(name: &str) -> (&'static str, &'static str) {
     let n = name.to_lowercase();
-    if [
+    if n.split_whitespace().any(|code| matches!(code, "starsmembership" | "itemagentservicestarsmembership" | "lastmilecourier" | "lastmilepickuppoint" | "pickuppointreturnacceptance" | "courierdeliveryreinvoicereturn" | "packingfee" | "temporaryplacementsagent")) {
+        ("partner_services", "合作伙伴服务")
+    } else if n.split_whitespace().any(|code| code == "analyticslite") {
+        ("ozon_technologies", "Ozon Technologies")
+    } else if n.split_whitespace().any(|code| matches!(code, "disposal" | "packagecost")) {
+        ("penalties", "其他服务与罚款")
+    } else if n.split_whitespace().any(|code| code == "drop-off") {
+        ("delivery", "配送物流")
+    } else if ["servicerecalculation", "servicecostrecalculation", "перерасчёт стоимости услуг", "перерасчет стоимости услуг"].iter().any(|code| n.contains(code)) {
+        ("service_recalculations", "服务费用重算")
+    } else if n.split_whitespace().any(|code| matches!(code, "compensation" | "itemcompensation" | "itemdecompensation" | "marketplacesellerdecompensationitembytypedocoperation")) {
+        ("compensation", "赔偿与赔偿返还")
+    } else if n.split_whitespace().any(|code| matches!(code, "ozondeliveryservice" | "ozondelivery")) {
+        ("ozon_delivery", "Ozon 配送服务")
+    } else if n.split_whitespace().any(|code| matches!(code, "loan" | "factoring")) {
+        ("financing", "借贷和托收信贷")
+    } else if n.split_whitespace().any(|code| code == "ozontechnologies") {
+        ("ozon_technologies", "Ozon Technologies")
+    } else if [
         "promotion",
         "costperclick",
         "payperclick",
@@ -6851,6 +6874,7 @@ fn finance_service_category(name: &str) -> (&'static str, &'static str) {
     } else if [
         "storage",
         "package",
+        "packing",
         "supply",
         "disposal",
         "warehouse",
@@ -6890,6 +6914,15 @@ fn value_number(value: Option<&serde_json::Value>) -> f64 {
         .and_then(|v| v.as_f64())
         .or_else(|| value.and_then(|v| v.as_str()).and_then(|s| s.parse().ok()))
         .unwrap_or(0.0)
+}
+
+fn accrual_commission_component(operation: &serde_json::Value, field: &str) -> f64 {
+    operation.pointer("/accrual_raw/posting/products")
+        .and_then(|products| products.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|product| json_f64(product.get("commission").and_then(|commission| commission.get(field))))
+        .sum()
 }
 
 const FINANCE_RECLASSIFIED: &[(&str, &str)] = &[
@@ -7019,6 +7052,8 @@ fn finance_breakdown(
         };
         let amount = value_number(v.get("amount"));
         let accrual = value_number(v.get("accruals_for_sale"));
+        let programs = accrual_commission_component(&v, "coinvestment");
+        let recalculation = accrual_commission_component(&v, "bonus");
         let commission = value_number(v.get("sale_commission"));
         let op = json_text(v.get("operation_type"));
         let op_name = {
@@ -7042,8 +7077,12 @@ fn finance_breakdown(
                 "商品退货/退款".into()
             },
             "accruals_for_sale".into(),
-            accrual,
+            accrual - programs,
         );
+        add("partner_programs", "合作伙伴计划", "合作伙伴计划".into(),
+            "commission.coinvestment".into(), programs);
+        add("service_recalculations", "服务费用重算", "服务费用重算".into(),
+            "commission.bonus".into(), recalculation);
         add(
             "commission",
             "平台佣金",
@@ -7064,7 +7103,7 @@ fn finance_breakdown(
             let (category, label) = finance_service_category(&name);
             add(category, label, name.clone(), name, price);
         }
-        let residual = amount - accrual - commission - service_total;
+        let residual = amount - accrual - commission - service_total - recalculation;
         let (category, label) = finance_service_category(&format!("{op} {op_name}"));
         add(category, label, op_name, op, residual);
     }
@@ -7222,7 +7261,7 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
     let rate = rub_per_cny_for(state, &c)?;
     c.execute_batch("CREATE TABLE IF NOT EXISTS business_report_cache(range_key TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,payload TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);").map_err(|e|e.to_string())?;
     repair_finance_accrual_attribution(&mut c, &range)?;
-    let fingerprint:String=c.query_row("SELECT 'finance-v10-finance-sales-tax|'||printf('%d|%s|%d|%d|%d|%d',COALESCE((SELECT MAX(id)FROM sync_logs WHERE status='success' AND source IN('Seller Analytics','Seller Finance','Performance Ads')),0),COALESCE((SELECT MAX(updated_at)FROM product_costs),''),(SELECT COUNT(*)FROM sales_daily),(SELECT COUNT(*)FROM delivery_events),(SELECT COUNT(*)FROM finance_transactions),(SELECT COUNT(*)FROM ad_daily))",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+    let fingerprint:String=c.query_row("SELECT 'finance-v12-seller-accruals|'||printf('%d|%s|%d|%d|%d|%d',COALESCE((SELECT MAX(id)FROM sync_logs WHERE status='success' AND source IN('Seller Analytics','Seller Finance','Performance Ads')),0),COALESCE((SELECT MAX(updated_at)FROM product_costs),''),(SELECT COUNT(*)FROM sales_daily),(SELECT COUNT(*)FROM delivery_events),(SELECT COUNT(*)FROM finance_transactions),(SELECT COUNT(*)FROM ad_daily))",[],|r|r.get(0)).map_err(|e|e.to_string())?;
     let cache_key = format!("{}|{}", range.from, range.to);
     if let Ok(payload) = c.query_row(
         "SELECT payload FROM business_report_cache WHERE range_key=?1 AND fingerprint=?2",
@@ -7253,6 +7292,11 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
     let mut other = 0.0;
     let mut finance_advertising = 0.0;
     let mut sales_returns = 0.0;
+    let mut partner_programs = 0.0;
+    let mut partner_services = 0.0;
+    let mut service_recalculations = 0.0;
+    let mut compensation = 0.0;
+    let mut extra_accrual_groups = std::collections::BTreeMap::new();
     let mut exact_sku_operations = 0;
     let mut unallocated_operations = 0;
     let mut unallocated = 0.0;
@@ -7269,6 +7313,9 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
                 let operation_accrual = value_number(value.get("accruals_for_sale"));
                 let operation_commission = value_number(value.get("sale_commission"));
                 sales_returns += operation_accrual;
+                partner_programs += accrual_commission_component(&value, "coinvestment");
+                let recalculation = accrual_commission_component(&value, "bonus");
+                service_recalculations += recalculation;
                 let mut item_skus = value
                     .get("items")
                     .and_then(|v| v.as_array())
@@ -7330,6 +7377,12 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
                         "storage" => storage += price,
                         "penalties" => penalties += price,
                         "other" => other += price,
+                        "partner_services" => partner_services += price,
+                        "service_recalculations" => service_recalculations += price,
+                        "compensation" => compensation += price,
+                        group @ ("ozon_delivery" | "financing" | "ozon_technologies") => {
+                            *extra_accrual_groups.entry(group.to_string()).or_insert(0.0) += price;
+                        }
                         "advertising" => finance_advertising += price,
                         _ => {}
                     }
@@ -7340,7 +7393,7 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
                 // the category cards reconcile to the API identity:
                 // amount = accrual + commission + services + residual.
                 let residual =
-                    operation_amount - operation_accrual - operation_commission - service_total;
+                    operation_amount - operation_accrual - operation_commission - service_total - recalculation;
                 let operation_name = format!(
                     "{} {}",
                     json_text(value.get("operation_type")),
@@ -7353,6 +7406,12 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
                     "storage" => storage += residual,
                     "penalties" => penalties += residual,
                     "advertising" => finance_advertising += residual,
+                    "partner_services" => partner_services += residual,
+                    "service_recalculations" => service_recalculations += residual,
+                    "compensation" => compensation += residual,
+                    group @ ("ozon_delivery" | "financing" | "ozon_technologies") => {
+                        *extra_accrual_groups.entry(group.to_string()).or_insert(0.0) += residual;
+                    }
                     _ => other += residual,
                 }
             }
@@ -7413,7 +7472,7 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
             .sum::<f64>();
         }
     }
-    let accrual_fees = finance_net - sales_returns - other_adjustments;
+    let accrual_fees = finance_net - sales_returns - service_recalculations;
     let mut stmt=c.prepare("SELECT s.day,SUM(s.revenue),SUM(s.ordered_units),COALESCE((SELECT SUM(a.spend) FROM ad_daily a WHERE a.day=s.day AND a.sku=''),0) FROM sales_daily s WHERE s.day BETWEEN ?1 AND ?2 GROUP BY s.day ORDER BY s.day").map_err(|e|e.to_string())?;
     let daily = stmt
         .query_map(params![range.from, range.to], |r| {
@@ -7457,6 +7516,7 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
         ad_spend,
         finance_net,
         sales_returns,
+        partner_programs,
         accrual_fees,
         other_adjustments,
         commission,
@@ -7475,6 +7535,10 @@ fn business_report_blocking(range: DateRange, state: &AppState) -> Result<Busine
         acquiring,
         storage_packaging: storage,
         penalties_adjustments: penalties,
+        partner_services,
+        service_recalculations,
+        compensation,
+        extra_accrual_groups,
         other_finance_fees: other,
         unallocated_finance_amount: unallocated,
         finance_operations,
@@ -9628,6 +9692,7 @@ fn sync_finance_blocking(range: DateRange, force: bool, state: &AppState) -> Res
             let day = date.format("%Y-%m-%d").to_string();
             let mut last_id = String::new();
             let mut page = 1usize;
+            let mut seen_cursors = std::collections::HashSet::new();
             loop {
                 let payload = seller_post(
                     &c,
@@ -9640,15 +9705,17 @@ fn sync_finance_blocking(range: DateRange, force: bool, state: &AppState) -> Res
                 let batch = payload
                     .get("accruals")
                     .and_then(|v| v.as_array())
-                    .cloned()
-                    .unwrap_or_default();
+                    .ok_or_else(|| format!("Finance 应计明细缺少 accruals 数组（日期 {day}，第 {page} 页），保留已有缓存。"))?;
                 let base = operations.len();
                 operations.extend(batch.iter().enumerate().map(|(index, row)| {
                     normalize_finance_accrual(&day, base + index, row, &type_names)
                 }));
                 let next_id = json_text(payload.get("last_id"));
-                if batch.is_empty() || next_id.is_empty() || next_id == last_id {
+                if next_id.is_empty() {
                     break;
+                }
+                if !seen_cursors.insert(next_id.clone()) {
+                    return Err(format!("Finance 应计明细分页游标重复（日期 {day}，第 {page} 页），保留已有缓存。"));
                 }
                 last_id = next_id;
                 page += 1;
@@ -14065,7 +14132,9 @@ mod finance_category_tests {
             "advertising"
         );
         assert_eq!(finance_service_category("PayPerClick").0, "advertising");
-        assert_eq!(finance_service_category("StarsMembership").0, "other");
+        assert_eq!(finance_service_category("StarsMembership").0, "partner_services");
+        assert_eq!(finance_service_category("LastMileCourier").0, "partner_services");
+        assert_eq!(finance_service_category("ItemCompensation").0, "compensation");
     }
 }
 

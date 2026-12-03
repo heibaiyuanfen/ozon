@@ -2954,3 +2954,31 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 
 - 新品测算将品名、包装尺寸、单件重量、装箱率、箱规和整箱毛重追加至询价草稿，实际箱数由用户填写，沿用询价 Excel 导出。
 - Cargo 检查、物流相关 11 项测试、TypeScript/Vite 及正式 Release 构建通过。已覆盖根目录并发起启动，大小 37270528 字节，SHA-256 4060B21FA418DECDD479D68F082A218C43738C3DB555BE18C9403C7155A828A0。桌面操作被用户停止，未完成界面和导出实测。
+
+### 2026-12-03 · 补货装箱载入采购单
+
+- 补货装箱可从已保存的采购单载入商品、SKU、箱数、装箱率、外箱重量和尺寸、商品备注及预计出货日期。确认替换后沿用装箱草稿自动保存，缺失的外箱重量或尺寸采用页面默认值。
+- `cargo check --locked`、`cargo test --locked`（276 通过，11 跳过）和前端构建通过。使用正式 Tauri 脚本构建并覆盖根目录 EXE，大小 37270528 字节，SHA-256 为 472BE9DADDD57423A1A10EE159F09F70553C525EFD4B35DE803FEE9826983F7C，与 Release 产物一致。新进程已打开 Ozon ERP 窗口，桌面操作被用户停止，内嵌页面及实际采购单载入待验收。
+
+### 2026-12-03 · 整店业绩趋势新增 TACOS
+
+- 整店趋势图按日显示广告花费占销售额的百分比。当天销售额为零时留空。
+- Cargo 检查、Rust 测试（276 通过，11 跳过）、前端构建和正式 Tauri Release 构建通过。已覆盖根目录启动器，大小 37270528 字节，SHA-256 为 69840C939AD13AE6436811AC559D982E0004955E8326F33A077C46B3543A5716，与 Release 产物一致。桌面验收此前由用户停止，本次完成启动器覆盖。
+
+### 2026-12-03 · Ozon 月报和周报应计费用分类
+
+- [Ozon Seller API 迁移公告](https://dev.ozon.ru/news/783-Izmeneniia-v-metodakh-dlia-raboty-s-finansovymi-otchetami-v-Seller-API/) 确认以 accrual/by-day 获取按日明细、accrual/types 获取类型字典、accrual/postings 按发货单查询，并说明 API 和卖家后台可能有差异。此次通过只读缓存核对 12 月 1–3 日响应结构。实时刷新在 accrual/types 步骤因 Seller API 域名解析失败，未覆盖业务缓存。
+- 交易标识和范围使用 accrual_id、date、accrued_category、unit_number；posting.delivery_schema 表示履约方案，posting.products 记录 SKU、商品数量及各组件。金额对象保留 amount 和 currency。报表以 total_amount 为应计净额，按发货单汇总不同 accrual_id 的独立应计。
+- commission.sale_amount 作为入账销售及退款金额，commission.commission 或兼容 sale_commission 作为佣金。sale_price、seller_price 是价格字段。bonus、coinvestment、commission_ratio 为原始组成或参考字段，保留完整响应，暂无已验证的“合作伙伴计划”独立归属，因此未额外加到销售净额。
+- delivery.services、item_fees.fees[].fees、non_item_fee 中的 type_id 用字典解释，accrued 为单项有符号金额。item_fees.fees[].sku 和 quantity 提供商品关联。delivery.total_accrued 是配送汇总，不再次叠加到细项。container_fees 在核对样本内均为空，已有未知组件保留在原始应计和其他应计差额中。
+- 费用按配送、佣金、合作伙伴服务、其他服务与罚款、赔偿及返还、推广广告、FBO/仓储包装、Ozon 配送、其他应计、融资、Ozon Technologies 展示。仅对可识别类型归类，未识别类型和残差仍计入其他应计。费用重算单列并计入 Finance 净额，Cash Flow others 独立用于对账。
+- 截图发货单 64084600-0149-1 可核对为销售 212.38、佣金 −8.33、配送 −21.00、合作伙伴末端配送 −3.56、星星商品 −2.39，合作伙伴合计 −5.95，应计费用 −35.28，净额 177.10 RUB。
+
+#### 按 Ozon 后台分类复核并发布
+
+- 读取 commission.coinvestment 单列合作伙伴计划，读取 commission.bonus 单列服务费用重算。按 12 月 1–3 日的 2,435 条原始应计复核，销售金额 413836.48、合作伙伴计划 14597.78、应计费用 −211439.36、服务费用重算 +15755.91、净额 232750.81 RUB。推广广告 −86838.37、配送 −60054.00、合作伙伴服务 −25566.85、佣金 −25540.19、FBO −6413.00、Ozon Technologies −4990.00、赔偿及返还 −1521.95、其他服务与罚款 −515.00 RUB，其他应计差额为零。
+- Cargo 检查、Rust 测试（276 通过，11 跳过）、前端与正式 Tauri 构建通过。已覆盖根目录 EXE，大小 37305856 字节，SHA-256 DBC5AB9101194E8D3A9D26FDC1DDD6412A82BAB9C7B7EAA0CA350548D7016164，与 Release 产物一致。
+
+### 2026-12-03 · TACOS 趋势平滑
+
+- 经营总览共用图表使用 0.35 平滑度和 X 轴单调约束，保留原始数据点、悬浮数值和缺失日期断点。Cargo 检查、276 项 Rust 测试、前端及正式 Release 构建通过。已覆盖启动器，大小 37305856 字节，SHA-256 CAA6CDF8305F06D1841BC10A7FFC8CBF24A7AB033FD1DC4C49BC29B9662DC5EC，与 Release 一致。

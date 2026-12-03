@@ -186,7 +186,33 @@ fn sheet_xml(
     rows.push_str(&format!(
         r#"<row r="6" ht="28" customHeight="1">{control_row}</row>"#
     ));
+    rows.push_str(&format!(r#"<row r="7">{}</row>"#, [
+        ("A7", "合作伙伴服务", "B7", report.partner_services + report.acquiring),
+        ("D7", "服务费用重算", "E7", report.service_recalculations),
+        ("G7", "赔偿与赔偿返还", "H7", report.compensation),
+        ("J7", "销售金额", "K7", report.sales_returns - report.partner_programs),
+        ("M7", "合作伙伴计划", "N7", report.partner_programs),
+    ].into_iter().map(|(label_cell, label, value_cell, amount)|
+        text_cell(label_cell, label, 3) + &num_cell(value_cell, amount, 6)
+    ).collect::<String>()));
     rows.push_str(&format!(r#"<row r="8">{}{}</row>"#, text_cell("A8","核算与验证说明",2), text_cell("B8","SKU 预估利润=销售额-广告费-采购成本-头程成本-预估平台履约费。结算口径税前利润来自 Finance 净额减已交付采购及头程；缺成本 SKU 不计入 SKU 利润合计。广告分配差异用于识别店铺级广告未分摊到 SKU 的金额。",2)));
+    for (row, categories) in [
+        (9, [("配送服务", report.delivery_fees + report.return_fees), ("Ozon 代理佣金", report.commission),
+             ("其他服务与罚款", report.penalties_adjustments), ("推广和广告", report.finance_advertising),
+             ("FBO 服务", report.storage_packaging)]),
+        (10, [("Ozon 配送服务", report.extra_accrual_groups.get("ozon_delivery").copied().unwrap_or_default()),
+              ("其他应计项目", report.other_finance_fees),
+              ("借贷和托收信贷", report.extra_accrual_groups.get("financing").copied().unwrap_or_default()),
+              ("Ozon Technologies", report.extra_accrual_groups.get("ozon_technologies").copied().unwrap_or_default()),
+              ("销售和退货合计", report.sales_returns)]),
+    ] {
+        let cells = ["A", "B", "D", "E", "G", "H", "J", "K", "M", "N"];
+        let content = categories.into_iter().zip(cells.chunks_exact(2))
+            .map(|((label, amount), columns)| text_cell(&format!("{}{row}", columns[0]), label, 3)
+                + &num_cell(&format!("{}{row}", columns[1]), amount, 6))
+            .collect::<String>();
+        rows.push_str(&format!(r#"<row r="{row}">{content}</row>"#));
+    }
 
     let headers = [
         "SKU",
@@ -856,6 +882,7 @@ mod tests {
             orders: 2,
             ad_spend: 80.0,
             finance_net: 600.0,
+            partner_programs: 0.0,
             sales_returns: 900.0,
             accrual_fees: -300.0,
             other_adjustments: 0.0,
@@ -875,6 +902,10 @@ mod tests {
             acquiring: 0.0,
             storage_packaging: 0.0,
             penalties_adjustments: 0.0,
+            partner_services: 0.0,
+            service_recalculations: 0.0,
+            compensation: 0.0,
+            extra_accrual_groups: Default::default(),
             other_finance_fees: 0.0,
             unallocated_finance_amount: 0.0,
             finance_operations: 1,

@@ -556,8 +556,12 @@ function TrendChart({
         },
         ...(showTacos ? [{
           name: "TACOS", type: "line" as const, yAxisIndex: 3, connectNulls: false, symbolSize: 5,
-          data: data.map(row => "hasSales" in row && row.hasSales && "hasAds" in row && row.hasAds &&
-            row.revenue > 0 ? row.adSpend / row.revenue * 100 : null),
+          smooth: 0.35,
+          smoothMonotone: "x" as const,
+          data: data.map((row) => {
+            if (("hasSales" in row && !row.hasSales) || ("hasAds" in row && !row.hasAds)) return null;
+            return row.revenue > 0 ? row.adSpend / row.revenue * 100 : null;
+          }),
           lineStyle: {color: "#8257cf", width: 2}, itemStyle: {color: "#8257cf"},
           tooltip: {valueFormatter: (value: unknown) => typeof value === "number" ? pct(value) : "—"},
         }] : []),
@@ -787,7 +791,7 @@ function Dashboard({
           <div>
             <h2>{scope ? `${scope.kind === "series" ? "系列" : "单品"} · ${scope.name}` : "业绩趋势 · 整店"}</h2>
             <p>
-              {scope ? `${range.from} 至 ${range.to}${scope.kind === "products" ? ` · SKU ${scope.id}` : ""} · 商品级广告归因` : "销售额、销量与广告花费的日度变化"}
+              {scope ? `${range.from} 至 ${range.to}${scope.kind === "products" ? ` · SKU ${scope.id}` : ""} · 商品级广告归因` : "销售额、销量、广告花费与 TACOS 的日度变化"}
             </p>
           </div>
           <div className="trend-actions">
@@ -827,7 +831,7 @@ function Dashboard({
             note="本地快照"
           />
         </div>
-        <TrendChart data={data.trend} />
+        <TrendChart data={data.trend} showTacos />
         </>}
       </section>
       {!scope && <>

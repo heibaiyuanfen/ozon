@@ -4,3 +4,6 @@
 .packing-carton-override { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .packing-carton-override label { display: grid; gap: 4px; }
 .packing-carton-override input { width: 110px; }
+.packing-purchase-order { border: 0; min-width: 0; margin: 0 0 16px; padding: 0; align-items: end; }
+.packing-purchase-order select { min-width: 0; }
+.packing-purchase-order button { min-height: 42px; justify-self: start; }

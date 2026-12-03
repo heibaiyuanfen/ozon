@@ -599,6 +599,7 @@ export interface BusinessReport {
   adSpend: number;
   financeNet: number;
   salesReturns: number;
+  partnerPrograms: number;
   accrualFees: number;
   otherAdjustments: number;
   commission: number;
@@ -617,6 +618,10 @@ export interface BusinessReport {
   acquiring: number;
   storagePackaging: number;
   penaltiesAdjustments: number;
+  partnerServices: number;
+  serviceRecalculations: number;
+  compensation: number;
+  extraAccrualGroups?: Record<string, number>;
   otherFinanceFees: number;
   unallocatedFinanceAmount: number;
   financeOperations: number;

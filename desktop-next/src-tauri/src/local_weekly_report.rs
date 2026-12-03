@@ -170,7 +170,7 @@ pub async fn local_weekly_report(week_end: String, state: State<'_, AppState>) -
                 ("回款手续费", profit_report.payout_fee),
                 ("财务销售和退货（结算组成）", profit_report.sales_returns),
                 ("应计费用（结算组成）", profit_report.accrual_fees),
-                ("其他收入及调整（结算组成）", profit_report.other_adjustments),
+                ("Cash Flow 其他收入及调整（对账参考）", profit_report.other_adjustments),
                 ("平台佣金（费用明细）", profit_report.commission),
                 ("Finance 广告（费用明细）", profit_report.finance_advertising),
                 ("配送费用（费用明细）", profit_report.delivery_fees),
@@ -178,6 +178,12 @@ pub async fn local_weekly_report(week_end: String, state: State<'_, AppState>) -
                 ("收单支付（费用明细）", profit_report.acquiring),
                 ("仓储包装（费用明细）", profit_report.storage_packaging),
                 ("罚款与调整（费用明细）", profit_report.penalties_adjustments),
+                ("合作伙伴服务（费用明细）", profit_report.partner_services + profit_report.acquiring),
+                ("服务费用重算（费用明细）", profit_report.service_recalculations),
+                ("赔偿与赔偿返还（费用明细）", profit_report.compensation),
+                ("Ozon 配送服务（费用明细）", profit_report.extra_accrual_groups.get("ozon_delivery").copied().unwrap_or_default()),
+                ("借贷和托收信贷（已识别应计）", profit_report.extra_accrual_groups.get("financing").copied().unwrap_or_default()),
+                ("Ozon Technologies（已识别应计）", profit_report.extra_accrual_groups.get("ozon_technologies").copied().unwrap_or_default()),
                 ("其他 Finance 项目（费用明细）", profit_report.other_finance_fees),
             ].into_iter().map(|(name, amount)| (name.to_string(), profit_cents(amount))).collect(),
         };
@@ -195,7 +201,24 @@ pub async fn local_weekly_report(week_end: String, state: State<'_, AppState>) -
                 ProfitBreakdownRow{label:"头程成本".into(),amount:-profit_report.first_mile_cost,note:"本周已结算商品的头程成本".into()},
                 ProfitBreakdownRow{label:"税费".into(),amount:profit_report.tax_amount,note:format!("Finance 销售和退货 × {}%",profit_report.tax_rate)},
                 ProfitBreakdownRow{label:"回款手续费".into(),amount:profit_report.payout_fee,note:format!("正结算净额 × {}%",profit_report.payout_fee_rate)},
-            ] })
+            ].into_iter().chain([
+                ("销售和退货", profit_report.sales_returns, "Finance 销售和退款净额"),
+                ("销售金额", profit_report.sales_returns - profit_report.partner_programs, "已扣除单列的合作伙伴计划"),
+                ("合作伙伴计划", profit_report.partner_programs, "commission.coinvestment"),
+                ("应计费用合计", profit_report.accrual_fees, "销售和退货加应计费用及服务费用重算等于 Finance 净额"),
+                ("配送服务", profit_report.delivery_fees + profit_report.return_fees, "配送与退货物流"),
+                ("Ozon 代理佣金", profit_report.commission, "销售与退款佣金"),
+                ("合作伙伴服务", profit_report.partner_services + profit_report.acquiring, "含合作伙伴末端配送和星星商品"),
+                ("其他服务与罚款", profit_report.penalties_adjustments, "其他服务及罚款"),
+                ("赔偿与赔偿返还", profit_report.compensation, "按应计类型归类"),
+                ("推广和广告", profit_report.finance_advertising, "实际财务应计"),
+                ("FBO 服务", profit_report.storage_packaging, "仓储、包装及履约服务"),
+                ("Ozon 配送服务", profit_report.extra_accrual_groups.get("ozon_delivery").copied().unwrap_or_default(), "已识别应计"),
+                ("其他应计项目", profit_report.other_finance_fees, "含待确认类型和未拆分差额"),
+                ("借贷和托收信贷", profit_report.extra_accrual_groups.get("financing").copied().unwrap_or_default(), "已识别应计"),
+                ("Ozon Technologies", profit_report.extra_accrual_groups.get("ozon_technologies").copied().unwrap_or_default(), "已识别应计"),
+                ("服务费用重算", profit_report.service_recalculations, "计入 Finance 净额"),
+            ].into_iter().map(|(label,amount,note)| ProfitBreakdownRow {label:label.into(),amount,note:note.into()})).collect() })
     }).await.map_err(|e|format!("本土店周报读取失败：{e}"))?
 }
 
