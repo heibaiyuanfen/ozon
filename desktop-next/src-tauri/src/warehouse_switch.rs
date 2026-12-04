@@ -85,12 +85,12 @@ fn save(c: &Connection, p: &Plan) -> Result<(), String> {
     c.execute("INSERT INTO warehouse_switch_plans(id,payload) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=CURRENT_TIMESTAMP",params![p.id,serde_json::to_string(p).map_err(|e|e.to_string())?]).map_err(|e|e.to_string())?;
     Ok(())
 }
-fn id(v: &serde_json::Value, k: &str) -> i64 {
+pub(super) fn id(v: &serde_json::Value, k: &str) -> i64 {
     v.get(k)
         .and_then(|v| v.as_i64().or_else(|| v.as_str()?.parse().ok()))
         .unwrap_or(0)
 }
-fn warehouses(c: &Connection) -> Result<Vec<serde_json::Value>, String> {
+pub(super) fn warehouses(c: &Connection) -> Result<Vec<serde_json::Value>, String> {
     let mut rows = vec![];
     let mut cursor = String::new();
     for _ in 0..100 {
@@ -136,13 +136,13 @@ fn validate_warehouses(w: &[serde_json::Value], source: i64, target: i64) -> Res
     }
     Ok(())
 }
-fn editable(w: &serde_json::Value) -> bool {
+pub(super) fn editable(w: &serde_json::Value) -> bool {
     matches!(w["kind"].as_str(), Some("rfbs" | "ogl" | "fbs"))
 }
 fn stocks(c: &Connection, sku: &str) -> Result<Vec<serde_json::Value>, String> {
     stocks_batch(c, &[sku.to_string()])
 }
-fn stocks_batch(c: &Connection, skus: &[String]) -> Result<Vec<serde_json::Value>, String> {
+pub(super) fn stocks_batch(c: &Connection, skus: &[String]) -> Result<Vec<serde_json::Value>, String> {
     let ids = skus
         .iter()
         .map(|s| s.parse::<i64>().map_err(|_| "SKU无效".to_string()))

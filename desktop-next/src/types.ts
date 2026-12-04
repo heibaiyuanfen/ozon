@@ -16,6 +16,7 @@ export type PageKey =
   | "weekly_report"
   | "cross_profit"
   | "price_intelligence"
+  | "purchase_tracking"
   | "cross_border_ops"
   | "ai"
   | "growth_center"

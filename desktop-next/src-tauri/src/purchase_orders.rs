@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::{fs, io::Write, path::Path};
 use tauri::State;
 
-use super::{background_state, db, feishu_base, feishu_raw, feishu_token, setting, AppState};
+use super::{background_state, feishu_base, feishu_raw, feishu_token, setting, AppState};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -466,7 +466,7 @@ fn write_xlsx(path: &Path, v: &PurchaseOrderInput) -> Result<(), String> {
     z.finish().map_err(|e| e.to_string())?;
     Ok(())
 }
-fn export_excel(v: &PurchaseOrderInput, state: &AppState) -> Result<String, String> {
+fn export_excel(v: &PurchaseOrderInput, state: &AppState, wb_shop_id: Option<&str>) -> Result<String, String> {
     validate(v)?;
     let dir = state
         .data_dir
@@ -474,6 +474,7 @@ fn export_excel(v: &PurchaseOrderInput, state: &AppState) -> Result<String, Stri
         .unwrap_or(&state.data_dir)
         .join("exports")
         .join("purchase-orders");
+    let dir = super::procurement_storage::export_folder(dir, wb_shop_id);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let p = dir.join(format!("{}.xlsx", export_file_stem(v)));
     write_xlsx(&p, v)?;
@@ -501,16 +502,17 @@ pub async fn purchase_order_command(
     command: String,
     id: Option<i64>,
     payload: Option<Value>,
+    wb_shop_id: Option<String>,
 ) -> Result<Value, String> {
     let state = background_state(&state)?;
     tauri::async_runtime::spawn_blocking(move||{
-  let mut c=db(&state)?;ensure(&c)?;match command.as_str(){
+  let mut c=super::procurement_storage::connection(&state, wb_shop_id.as_deref())?;ensure(&c)?;match command.as_str(){
    "list"=>{let mut q=c.prepare("SELECT json_object('id',id,'orderNo',order_no,'title',title,'operator',operator,'orderDate',order_date,'expectedShipAt',expected_ship_at,'factoryAddress',factory_address,'status',status,'updatedAt',updated_at,'itemCount',(SELECT COUNT(*) FROM purchase_order_items i WHERE i.order_id=p.id)) FROM purchase_orders p WHERE status!='archived' ORDER BY order_date DESC,id DESC").map_err(|e|e.to_string())?;let rows=q.query_map([],|r|{let s:String=r.get(0)?;Ok(serde_json::from_str(&s).unwrap_or(Value::Null))}).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;Ok(json!({"orders":rows}))},
    "detail"=>detail(&c,id.ok_or("缺少采购单 ID")?),
    "save"=>{let input:PurchaseOrderInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;validate(&input)?;let tx=c.transaction().map_err(|e|e.to_string())?;let oid=if let Some(id)=id{tx.execute("UPDATE purchase_orders SET order_no=?1,title=?2,operator=?3,order_date=?4,expected_ship_at=?5,factory_address=?6,approver=?7,note=?8,status='draft',updated_at=CURRENT_TIMESTAMP WHERE id=?9",params![input.order_no.trim(),input.title.trim(),input.operator.trim(),input.order_date,input.expected_ship_at,input.factory_address.trim(),input.approver.trim(),input.note.trim(),id]).map_err(|e|e.to_string())?;tx.execute("DELETE FROM purchase_order_items WHERE order_id=?1",[id]).map_err(|e|e.to_string())?;id}else{tx.execute("INSERT INTO purchase_orders(order_no,title,operator,order_date,expected_ship_at,factory_address,approver,note)VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![input.order_no.trim(),input.title.trim(),input.operator.trim(),input.order_date,input.expected_ship_at,input.factory_address.trim(),input.approver.trim(),input.note.trim()]).map_err(|e|e.to_string())?;tx.last_insert_rowid()};for(i,x)in input.items.iter().enumerate(){let quantity=calculated_quantity(x)?;tx.execute("INSERT INTO purchase_order_items(order_id,product_name,sku,image_url,unit_price,package_length_cm,package_width_cm,package_height_cm,unit_weight_kg,units_per_carton,carton_weight_kg,carton_length_cm,carton_width_cm,carton_height_cm,carton_count,quantity,unit,note,sort_order)VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",params![oid,x.product_name.trim(),x.sku.trim(),x.image_url.trim(),x.unit_price.trim(),x.package_length_cm.trim(),x.package_width_cm.trim(),x.package_height_cm.trim(),x.unit_weight_kg.trim(),x.units_per_carton.trim(),x.carton_weight_kg.trim(),x.carton_length_cm.trim(),x.carton_width_cm.trim(),x.carton_height_cm.trim(),x.carton_count.trim(),quantity,if x.unit.trim().is_empty(){"个"}else{x.unit.trim()},x.note.trim(),i as i64]).map_err(|e|e.to_string())?;}tx.commit().map_err(|e|e.to_string())?;Ok(json!({"id":oid}))},
-   "submit_feishu"=>{let oid=id.ok_or("请先保存采购单")?;let input:PurchaseOrderInput=serde_json::from_value(detail(&c,oid)?).map_err(|e|e.to_string())?;validate(&input)?;let cards=send_purchase_order_to_feishu(&c,&input)?;c.execute("UPDATE purchase_orders SET status='submitted',updated_at=CURRENT_TIMESTAMP WHERE id=?1",[oid]).map_err(|e|e.to_string())?;Ok(json!({"ok":true,"cards":cards,"message":format!("采购单已提交并发送到飞书群，共 {} 张卡片",cards)}))},
+   "submit_feishu"=>{if wb_shop_id.is_some(){return Err("WB 店铺尚未配置采购飞书审核".into());}let oid=id.ok_or("请先保存采购单")?;let input:PurchaseOrderInput=serde_json::from_value(detail(&c,oid)?).map_err(|e|e.to_string())?;validate(&input)?;let cards=send_purchase_order_to_feishu(&c,&input)?;c.execute("UPDATE purchase_orders SET status='submitted',updated_at=CURRENT_TIMESTAMP WHERE id=?1",[oid]).map_err(|e|e.to_string())?;Ok(json!({"ok":true,"cards":cards,"message":format!("采购单已提交并发送到飞书群，共 {} 张卡片",cards)}))},
    "archive"=>{let id=id.ok_or("缺少采购单 ID")?;c.execute("UPDATE purchase_orders SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=?1",[id]).map_err(|e|e.to_string())?;Ok(json!({"ok":true}))},
-   "export_excel"=>{let input:PurchaseOrderInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;Ok(json!({"path":export_excel(&input,&state)?}))},
+   "export_excel"=>{let input:PurchaseOrderInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;Ok(json!({"path":export_excel(&input,&state,wb_shop_id.as_deref())?}))},
    _=>Err("不支持的采购单命令".into())}
  }).await.map_err(|e|e.to_string())?
 }

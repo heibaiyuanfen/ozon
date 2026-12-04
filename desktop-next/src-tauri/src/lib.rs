@@ -36,10 +36,13 @@ mod posting_sync;
 mod finance_settlement;
 mod payment_rates;
 mod warehouse_switch;
+mod cross_shop_bulk;
 mod rets_shipping;
 mod product_master;
 mod product_worker;
 mod purchase_orders;
+mod purchase_tracking;
+mod procurement_storage;
 mod procurement_board;
 mod secrets;
 mod selection_library;
@@ -3237,51 +3240,16 @@ fn campaign_monitor_data(
     state: &AppState,
 ) -> Result<CampaignMonitorData, String> {
     let c = db(state)?;
-    let (name, mut current_state, mut budget, mut budget_known, budget_fresh): (String, String, f64, bool, bool) = c
+    let (name, current_state, budget, budget_known): (String, String, f64, bool) = c
         .query_row(
-            "SELECT name,state,budget,budget_known=1,budget_known=1 AND datetime(budget_updated_at)>=datetime('now','-15 minutes') FROM campaigns WHERE campaign_id=?1",
+            "SELECT name,state,budget,budget_known=1 FROM campaigns WHERE campaign_id=?1",
             [&campaign_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
-        .unwrap_or_else(|_| (campaign_id.clone(), String::new(), 0.0, false, false));
-    let mut budget_source = if budget_known {
-        "本地缓存"
-    } else {
-        "尚未获取"
-    }
-    .to_string();
-    if !budget_fresh {
-        if let Ok(token) = performance_token(&c) {
-            if let Ok(payload) = performance_get(
-                &format!("/api/client/campaign?campaignIds={campaign_id}"),
-                &token,
-            ) {
-                if let Some(item) = payload
-                    .get("list")
-                    .and_then(|v| v.as_array())
-                    .and_then(|v| v.first())
-                {
-                    if let Some(value) = performance_budget_rub(
-                        item.get("weeklyBudget").or_else(|| item.get("budget")),
-                    ) {
-                        budget = value;
-                        budget_known = true;
-                        budget_source = "Performance API 实时值".to_string();
-                    }
-                    let api_state = json_text(item.get("state"));
-                    if !api_state.is_empty() {
-                        current_state = api_state;
-                    }
-                    let _ = c.execute(
-                    "UPDATE campaigns SET state=?1,budget=CASE WHEN ?2 THEN ?3 ELSE budget END,budget_known=CASE WHEN ?2 THEN 1 ELSE budget_known END,budget_updated_at=CASE WHEN ?2 THEN CURRENT_TIMESTAMP ELSE budget_updated_at END,budget_scale_version=1,updated_at=CURRENT_TIMESTAMP WHERE campaign_id=?4",
-                    params![current_state, budget_known, budget, campaign_id],
-                );
-                }
-            }
-        }
-    } else {
-        budget_source = "本地缓存（15 分钟内）".to_string();
-    }
+        .optional().map_err(|e| e.to_string())?
+        .unwrap_or_else(|| (campaign_id.clone(), String::new(), 0.0, false));
+    let budget_source = if budget_known { "本地缓存" } else { "尚未同步" }.to_string();
+
     let today = chrono::Local::now().date_naive();
     let from = today
         .checked_sub_months(chrono::Months::new(2))
@@ -3373,39 +3341,19 @@ fn campaign_monitor_data(
         let (sku, data) = row.map_err(|e| e.to_string())?;
         product_rows.insert(sku, data);
     }
-    let api_products = (|| -> Result<Vec<serde_json::Value>, String> {
-        if campaign_id.is_empty() || !campaign_id.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err("活动编号无效".into());
-        }
-        let token = performance_token(&c)?;
-        let mut products = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        for page in 1..=50 {
-            let response = performance_get(&format!("/api/client/campaign/{campaign_id}/v2/products?page={page}&pageSize=100"), &token)?;
-            let items = response["products"].as_array().ok_or("Performance API 未返回活动商品")?;
-            for item in items {
-                let sku = json_text(item.get("sku"));
-                if sku.is_empty() || !seen.insert(sku) {
-                    return Err("活动商品分页包含重复或无效 SKU".into());
-                }
-                products.push(item.clone());
-            }
-            if items.len() < 100 { return Ok(products); }
-        }
-        Err("活动商品超过读取上限".into())
-    })();
-    let product_source = match api_products {
-        Ok(items) => {
+    let product_source = match campaign_product_cache::read(&c, &campaign_id)? {
+        Some((items, synced_at)) => {
             for item in items {
                 let sku = json_text(item.get("sku"));
                 let row = product_rows.entry(sku.clone()).or_insert_with(|| serde_json::json!({"sku":sku}));
                 row["inCampaign"] = serde_json::json!(true);
-                row["name"] = item.get("title").or_else(|| item.get("name")).cloned().unwrap_or_default();
+                row["name"] = item.get("title").cloned().unwrap_or_default();
             }
-            "Performance API 活动商品 · 已同步 SKU 统计"
+            format!("活动商品缓存 · 同步于 {synced_at} UTC · 已同步 SKU 统计")
         }
-        Err(_) => "活动商品 API 暂不可用 · 显示已同步的 SKU",
-    }.to_string();
+        None => "活动商品尚未同步 · 显示已同步的历史 SKU".into(),
+    };
+
     let mut metadata = c.prepare("SELECT offer_id,name,image_url FROM products WHERE sku=?1").map_err(|e| e.to_string())?;
     for (sku, row) in &mut product_rows {
         if let Some((offer, name, image)) = metadata.query_row([sku], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?)))
@@ -3437,8 +3385,12 @@ fn campaign_monitor_data(
 async fn campaign_monitor(
     campaign_id: String,
     state: State<'_, AppState>,
+    shop_id: Option<String>,
 ) -> Result<CampaignMonitorData, String> {
     let owned = background_state(&state)?;
+    if let Some(expected) = shop_id {
+        if active_shop_identity(&owned)?.0 != expected { return Err("当前店铺已切换".into()); }
+    }
     tauri::async_runtime::spawn_blocking(move || campaign_monitor_data(campaign_id, &owned))
         .await
         .map_err(|e| e.to_string())?
@@ -3602,10 +3554,21 @@ async fn create_cpc_campaign(shop_id:String, title:String, weekly_budget_rub:f64
 }
 
 #[tauri::command]
-async fn campaign_inventory(state: State<'_, AppState>) -> Result<Vec<CampaignInventoryRow>, String> {
+async fn campaign_inventory(state: State<'_, AppState>, cached: Option<bool>, shop_id: Option<String>) -> Result<Vec<CampaignInventoryRow>, String> {
     let owned = background_state(&state)?;
+    if let Some(expected) = shop_id {
+        if active_shop_identity(&owned)?.0 != expected { return Err("当前店铺已切换".into()); }
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let c = db(&owned)?;
+        if cached == Some(true) {
+            let mut query = c.prepare("SELECT campaign_id,name,state,CASE WHEN budget_known=1 THEN budget END FROM campaigns ORDER BY name,campaign_id").map_err(|e|e.to_string())?;
+            let rows = query.query_map([], |r| Ok(CampaignInventoryRow {
+                id:r.get(0)?, name:r.get(1)?, state:r.get(2)?, budget:r.get(3)?,
+            })).map_err(|e| e.to_string())?;
+            return rows.collect::<Result<_,_>>().map_err(|e| e.to_string());
+        }
+
         let token = performance_token(&c)?;
         let payload = performance_get("/api/client/campaign", &token)?;
         let source = payload.get("list").and_then(|v| v.as_array()).or_else(|| payload.as_array()).ok_or("Performance API 未返回活动清单")?;
@@ -3617,12 +3580,54 @@ async fn campaign_inventory(state: State<'_, AppState>) -> Result<Vec<CampaignIn
             let campaign_state = json_text(item.get("state"));
             c.execute("INSERT INTO campaigns(campaign_id,name,state,source)VALUES(?1,?2,?3,'api') ON CONFLICT(campaign_id) DO UPDATE SET name=excluded.name,state=excluded.state,source='api',updated_at=CURRENT_TIMESTAMP",params![id,name,campaign_state]).map_err(|e| e.to_string())?;
             let budget = performance_budget_rub(item.get("weeklyBudget").or_else(|| item.get("budget")));
+            if let Some(value) = budget {
+                c.execute("UPDATE campaigns SET budget=?1,budget_known=1,budget_updated_at=CURRENT_TIMESTAMP,budget_scale_version=1 WHERE campaign_id=?2",params![value,id]).map_err(|e|e.to_string())?;
+            }
             rows.push(CampaignInventoryRow { id, name, state: campaign_state, budget });
         }
         rows.sort_by(|a,b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
         Ok(rows)
     }).await.map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+async fn search_campaign_products(shop_id: String, query: String, state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let owned = background_state(&state)?;
+    if active_shop_identity(&owned)?.0 != shop_id { return Err("当前店铺已切换".into()); }
+    tauri::async_runtime::spawn_blocking(move || campaign_product_cache::search(&db(&owned)?, &query))
+        .await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sync_campaign_cache(
+    shop_id: String,
+    campaign_ids: Vec<String>,
+    range: Option<DateRange>,
+    state: State<'_, AppState>,
+) -> Result<serde_json::Value, String> {
+    let owned = background_state(&state)?;
+    if active_shop_identity(&owned)?.0 != shop_id { return Err("当前店铺已切换".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let c = db(&owned)?;
+        let token = performance_token(&c)?;
+        let mut errors = Vec::new();
+        let mut synced = 0;
+        for id in campaign_ids {
+            match campaign_product_cache::sync(&c, &id, &token) {
+                Ok(()) => synced += 1,
+                Err(error) => errors.push(format!("{id}：{error}")),
+            }
+        }
+        let stats = range.map(|range| sync_performance_ads_blocking(range, true, &owned));
+        let stats_rows = match stats {
+            Some(Ok(rows)) => { ad_experiments::after_sync(&owned); Some(rows) }
+            Some(Err(error)) => { errors.push(format!("投放统计：{error}")); None }
+            None => None,
+        };
+        Ok(serde_json::json!({"synced":synced,"statsRows":stats_rows,"errors":errors}))
+    }).await.map_err(|e|e.to_string())?
+}
+
 
 #[tauri::command]
 async fn campaign_ai_analysis(
@@ -13338,6 +13343,7 @@ fn supply_cargo_ids(c: &Connection, order_id: i64) -> Result<Vec<(i64, Vec<i64>)
 }
 
 mod cargo_box_labels;
+mod campaign_product_cache;
 
 fn download_supply_label_files(order_id: i64, owned: &AppState) -> Result<(std::path::PathBuf, usize, usize), String> {
     let c = db(owned)?;
@@ -14583,6 +14589,10 @@ pub fn run() {
             #[cfg(not(feature = "public-distribution"))]
             product_transfer::transfer_refresh,
             warehouse_switch::warehouse_switch_options,
+            cross_shop_bulk::cross_shop_bulk_preview,
+            cross_shop_bulk::cross_shop_bulk_warehouses,
+            cross_shop_bulk::cross_shop_bulk_execute,
+            cross_shop_bulk::cross_shop_bulk_latest,
             warehouse_switch::warehouse_switch_stocks,
             warehouse_switch::warehouse_switch_preview,
             warehouse_switch::warehouse_switch_execute,
@@ -14613,6 +14623,8 @@ pub fn run() {
             campaign_monitor,
             campaign_control,
             campaign_inventory,
+            search_campaign_products,
+            sync_campaign_cache,
             create_cpc_campaign,
             campaign_ai_analysis,
             products,
@@ -14767,6 +14779,8 @@ pub fn run() {
             product_master::product_master,
             price_center::price_center,
             purchase_orders::purchase_order_command,
+            purchase_tracking::purchase_tracking_list,
+            purchase_tracking::purchase_tracking_save,
             procurement_board::procurement_board_command,
             freight_quotes::freight_quote_command,
             listing::listing_settings,

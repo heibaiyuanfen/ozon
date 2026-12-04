@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::{fs, io::Write};
 use tauri::State;
 
-use super::{background_state, db, AppState};
+use super::{background_state, AppState};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -277,7 +277,7 @@ fn word_document(v: &ContractInput) -> String {
         b
     )
 }
-fn export_word(v: &ContractInput, state: &AppState) -> Result<String, String> {
+fn export_word(v: &ContractInput, state: &AppState, wb_shop_id: Option<&str>) -> Result<String, String> {
     validate(v)?;
     let folder = state
         .data_dir
@@ -285,6 +285,7 @@ fn export_word(v: &ContractInput, state: &AppState) -> Result<String, String> {
         .unwrap_or(&state.data_dir)
         .join("exports")
         .join("contracts");
+    let folder = super::procurement_storage::export_folder(folder, wb_shop_id);
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let safe: String = v
         .contract_no
@@ -338,10 +339,11 @@ pub async fn purchase_contract_command(
     command: String,
     id: Option<i64>,
     payload: Option<Value>,
+    wb_shop_id: Option<String>,
 ) -> Result<Value, String> {
     let state = background_state(&state)?;
     tauri::async_runtime::spawn_blocking(move||{
-  let mut c=db(&state)?; ensure(&c)?;
+  let mut c=super::procurement_storage::connection(&state, wb_shop_id.as_deref())?; ensure(&c)?;
   match command.as_str(){
    "list"=>{let mut s=c.prepare("SELECT id,contract_no,seller_name,contract_date,tax_rate,status,updated_at,(SELECT COALESCE(SUM(quantity*unit_price_ex_tax),0) FROM purchase_contract_items i WHERE i.contract_id=p.id) FROM purchase_contracts p WHERE status!='archived' ORDER BY contract_date DESC,id DESC").map_err(|e|e.to_string())?;let rows=s.query_map([],|r|{let subtotal:f64=r.get(7)?;let rate:f64=r.get(4)?;Ok(json!({"id":r.get::<_,i64>(0)?,"contractNo":r.get::<_,String>(1)?,"sellerName":r.get::<_,String>(2)?,"contractDate":r.get::<_,String>(3)?,"taxRate":rate,"status":r.get::<_,String>(5)?,"updatedAt":r.get::<_,String>(6)?,"total":((subtotal*(1.0+rate/100.0))*100.0).round()/100.0}))}).map_err(|e|e.to_string())?.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())?;Ok(json!({"contracts":rows}))},
    "detail"=>detail(&c,id.ok_or("缺少合同 ID")?),
@@ -351,7 +353,7 @@ pub async fn purchase_contract_command(
           params![contract_id,purchase_id,input.source_purchase_no.as_deref().unwrap_or_default()]).map_err(|e|e.to_string())?;
    }
    tx.commit().map_err(|e|e.to_string())?;Ok(json!({"id":contract_id,"totals":totals}))},
-   "export_word"=>{let input:ContractInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;Ok(json!({"path":export_word(&input,&state)?}))},
+   "export_word"=>{let input:ContractInput=serde_json::from_value(payload.unwrap_or(json!({}))).map_err(|e|e.to_string())?;Ok(json!({"path":export_word(&input,&state,wb_shop_id.as_deref())?}))},
    "archive"=>{let id=id.ok_or("缺少合同 ID")?;c.execute("UPDATE purchase_contracts SET status='archived',updated_at=CURRENT_TIMESTAMP WHERE id=?1",[id]).map_err(|e|e.to_string())?;Ok(json!({"ok":true}))},
    _=>Err("不支持的合同命令".into())
   }

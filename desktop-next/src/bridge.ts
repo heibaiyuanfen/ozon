@@ -217,8 +217,9 @@ export async function advertisingSeries(
 
 export async function campaignMonitor(
   campaignId: string,
+  shopId?: string,
 ): Promise<CampaignMonitorData> {
-  return invoke("campaign_monitor", { campaignId });
+  return invoke("campaign_monitor", { campaignId, shopId });
 }
 
 export async function campaignControl(
@@ -226,8 +227,8 @@ export async function campaignControl(
 ): Promise<string> {
   return invoke("campaign_control", { input });
 }
-export async function campaignInventory(): Promise<import("./types").CampaignInventoryRow[]> {
-  return invoke("campaign_inventory");
+export async function campaignInventory(cached = false, shopId?: string): Promise<import("./types").CampaignInventoryRow[]> {
+  return invoke("campaign_inventory", { cached, shopId });
 }
 export async function localWeeklyReport(weekEnd: string): Promise<import("./types").LocalWeeklyReport> {
   return invoke("local_weekly_report", { weekEnd });

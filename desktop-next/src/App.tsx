@@ -17,7 +17,7 @@ import "./performance.css";
 import "./layout-fixes.css";
 import NetDashboard from "./NetDashboard";
 import { PaymentRates } from "./PaymentRates";
-import { WarehouseSwitch } from "./WarehouseSwitch";
+import { CrossShopBulk } from "./CrossShopBulk";
 import * as echarts from "./charts";
 import {
   BarChart3,
@@ -118,6 +118,7 @@ import { DailyTaskCenter } from "./DailyTaskCenter";
 import { AdAttributionPage } from "./AdAttributionPage";
 import { PurchaseContractPage } from "./PurchaseContractPage";
 import { ProcurementBoard } from "./ProcurementBoard";
+import { PurchaseTrackingPage } from "./PurchaseTrackingPage";
 import { PurchaseOrderPage } from "./PurchaseOrderPage";
 import { FreightQuotePage, type FreightQuoteItem } from "./FreightQuotePage";
 import { ProductMasterPage } from "./ProductMasterPage";
@@ -258,7 +259,7 @@ function Sidebar({
     { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_attribution", "系列广告归因", GitBranch], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch], ["differentiation", "亚马逊差异化选品", Target], ["ai", "AI 分析", BrainCircuit]] },
     { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
     { id: "inventory", label: "库存与供应链", icon: PackageSearch, items: [["inventory", "库存管理", PackageSearch], ["delivery_fee_query", "基础配送费查询", BadgeRussianRuble], ["freight_quotes", "物流询价配货表", Truck], ["packing", "补货装箱", FileText], ["supply", "约仓计划", Truck]] },
-    { id: "cross", label: "跨境运营", icon: Truck, items: [...(ProductTransferPage ? [["product_transfer", "商品搬家", Store] as [PageKey, string, typeof Store]] : []), ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
+    { id: "cross", label: "跨境运营", icon: Truck, items: [...(ProductTransferPage ? [["product_transfer", "商品搬家", Store] as [PageKey, string, typeof Store]] : []), ["purchase_tracking", "采购跟踪", PackageSearch], ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
     { id: "data", label: "数据与协作", icon: Database, items: [["mind_map", "可视化报告", Network], ["sync", "数据同步", RefreshCw], ["feishu", "飞书协作", Database], ["migration", "数据迁移", Database]] },
     { id: "system", label: "系统设置", icon: Settings2, items: [["shops", "店铺管理", Store], ["settings", "连接设置", Settings2]] },
   ];
@@ -334,6 +335,9 @@ function Sidebar({
             {(
               [
                 ["daily", "经营总览", LayoutDashboard],
+                ["purchase_orders", "采购单添加", FilePlus2],
+                ["contracts", "采购合同", FileText],
+                ["purchase_tracking", "采购跟踪", PackageSearch],
                 ["orders", "订单中心", ShoppingBag],
                 ["returns", "退货中心", Truck],
                 ["pricing", "价格与利润监控", BarChart3],
@@ -1258,7 +1262,23 @@ function Advertising({
   const [campaignQuery, setCampaignQuery] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [monitorId, setMonitorId] = useState<string | null>(null);
-  const [monitorCache, setMonitorCache] = useState<Record<string, { data: CampaignMonitorData; at: number }>>({});
+  const [campaignProductQuery, setCampaignProductQuery] = useState("");
+  const [productMatches, setProductMatches] = useState<{query: string; ids: Set<string>; error?: string}>();
+  const [cacheRevision, setCacheRevision] = useState(0);
+  const [syncingCampaigns, setSyncingCampaigns] = useState(false);
+  const [campaignSyncMessage, setCampaignSyncMessage] = useState("");
+  const productSearch = campaignProductQuery.trim();
+  useEffect(() => {
+    if (!shopId || !productSearch) { setProductMatches(undefined); return; }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void invoke<string[]>("search_campaign_products", {shopId, query: productSearch}).then(
+        ids => { if (active) setProductMatches({query: productSearch, ids: new Set(ids)}); },
+        error => { if (active) setProductMatches({query: productSearch, ids: new Set(), error: String(error)}); },
+      );
+    }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [shopId, productSearch, cacheRevision]);
   const [seriesSelection, setSeriesSelection] = useState<Set<string>>(new Set());
   const [inventoryRows, setInventoryRows] = useState<CampaignInventoryRow[]>([]);
   const [performanceSelection, setPerformanceSelection] = useState<Set<string>>(new Set());
@@ -1267,18 +1287,39 @@ function Advertising({
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMessage, setBatchMessage] = useState("");
   const [batchProgress, setBatchProgress] = useState("");
-  const loadCampaignInventory = async () => {
+  const loadCampaignInventory = async (cached = false) => {
     setInventoryBusy(true);
-    try { setInventoryRows(await campaignInventory()); setBatchMessage(""); }
+    try { setInventoryRows(await campaignInventory(cached, shopId)); setBatchMessage(""); }
     catch (error) { setBatchMessage(`读取活动清单失败：${String(error)}`); }
     finally { setInventoryBusy(false); }
   };
-  useEffect(() => { void loadCampaignInventory(); }, [shopId]);
+  useEffect(() => { if (shopId) void loadCampaignInventory(true); }, [shopId]);
+  async function syncCampaigns() {
+    if (syncingCampaigns || !shopId) return;
+    setSyncingCampaigns(true);
+    setCampaignSyncMessage("正在同步活动清单、商品归属和所选日期的投放数据…");
+    try {
+      const inventory = await campaignInventory(false, shopId);
+      setInventoryRows(inventory);
+      const result = await invoke<{synced: number; statsRows: number | null; errors: string[]}>(
+        "sync_campaign_cache", {shopId, campaignIds: inventory.map(row => row.id), range: reportingRange},
+      );
+      setCacheRevision(value => value + 1);
+      refresh();
+      setCampaignSyncMessage([
+        "已同步 " + result.synced + "/" + inventory.length + " 个活动的商品",
+        result.statsRows == null ? "" : "投放统计 " + result.statsRows + " 行",
+        result.errors.length ? "部分失败，已保留原缓存。"+result.errors.slice(0, 3).join("；") : "",
+      ].filter(Boolean).join(" · "));
+    } catch (error) {
+      setCampaignSyncMessage("同步失败，已保留原缓存。"+String(error));
+    } finally { setSyncingCampaigns(false); }
+  }
   const runCampaignBatch = async (action: "activate" | "deactivate", scope: "all" | "selected") => {
     if (batchBusy) return;
     setBatchBusy(true);
     try {
-      const fresh = await campaignInventory();
+      const fresh = await campaignInventory(false, shopId);
       setInventoryRows(fresh);
       const targets = scope === "all" ? fresh : fresh.filter((item) => selectedCampaigns.has(item.id));
       if (!targets.length) { setBatchMessage(scope === "all" ? "当前店铺没有广告活动" : "所选活动已不在当前店铺，请重新选择"); return; }
@@ -1296,7 +1337,7 @@ function Advertising({
       }
       setBatchMessage(`${verb}完成：成功 ${success}/${targets.length}${failures.length ? `；失败 ${failures.length}：${failures.slice(0, 3).join("；")}` : ""}`);
       setSelectedCampaigns(new Set());
-      try { setInventoryRows(await campaignInventory()); }
+      try { setInventoryRows(await campaignInventory(false, shopId)); }
       catch (error) { setBatchMessage((old) => `${old}；刷新活动状态失败：${String(error)}`); }
       refresh();
     } catch (error) { setBatchMessage(`批量操作失败：${String(error)}`); }
@@ -1318,7 +1359,7 @@ function Advertising({
   const activityRows = [...new Set([...statsById.keys(),...inventoryById.keys()])].map(id=>{
     const stats=statsById.get(id), item=inventoryById.get(id);
     return {id,stats,name:item?.name || stats?.name,state:item?.state || stats?.state,budget:item?.budget};
-  }).filter(row=>((row.name ?? "")+" "+row.id).toLowerCase().includes(campaignQuery.trim().toLowerCase()));
+  }).filter(row=>((row.name ?? "")+" "+row.id).toLowerCase().includes(campaignQuery.trim().toLowerCase()) && (!productSearch || (productMatches?.query === productSearch && productMatches.ids.has(row.id))));
   const matchedStats = [...performanceSelection].flatMap(id => {
     const stats = statsById.get(id);
     return stats ? [stats] : [];
@@ -1399,9 +1440,13 @@ function Advertising({
           <button className="ozon-ad-button" disabled={!shopId || inventoryBusy || batchBusy} onClick={()=>{setCreatedId("");setShowCreate(true);}}>新建 CPC 广告</button>
           <a href="https://seller.ozon.ru/" target="_blank" rel="noreferrer">前往 Ozon Seller 管理活动</a>
           <label className="search"><Search size={15}/><input value={campaignQuery} onChange={e=>setCampaignQuery(e.target.value)} placeholder="搜索活动名称或 ID"/></label>
-          <button className="ozon-ad-button" disabled={inventoryBusy || batchBusy} onClick={()=>void loadCampaignInventory()}>刷新活动清单</button>
+          <label className="search"><Search size={15}/><input aria-label="按商品查广告活动" value={campaignProductQuery} onChange={e=>setCampaignProductQuery(e.target.value)} placeholder="商品名称 / SKU / 货号"/></label>
+          <button className="ozon-ad-button" disabled={!shopId || inventoryBusy || batchBusy || syncingCampaigns} onClick={()=>void syncCampaigns()}>{syncingCampaigns?"同步中…":"同步广告数据"}</button>
+          <button className="ozon-ad-button" disabled={inventoryBusy || batchBusy || syncingCampaigns} onClick={()=>void loadCampaignInventory()}>刷新活动清单</button>
           <button className="ozon-ad-button" disabled={exportingAll || refreshing || !shopId} onClick={()=>void exportAllAds()}>{exportingAll?"正在导出…":"导出全部广告 JSON"}</button>
         </div>
+        {campaignSyncMessage&&<p role="status">{campaignSyncMessage}</p>}
+        {productSearch&&<p role="status">{productMatches?.query !== productSearch ? "正在搜索本地商品归属…" : productMatches.error || (activityRows.length ? "匹配 "+activityRows.length+" 个活动" : "本地缓存中未找到匹配活动，可先同步广告数据。")}</p>}
         {exportResult&&<p role={exportResult.error?"alert":"status"}>{exportResult.message}</p>}
         {createdId&&<p role="status">Ozon 已创建活动，ID {createdId}。</p>}
         {showCreate&&<CreateOzonCampaign shopId={shopId} close={()=>setShowCreate(false)} created={id=>{setCreatedId(id);setShowCreate(false);setCampaignQuery(id);void loadCampaignInventory();}}/>}
@@ -1565,9 +1610,8 @@ function Advertising({
           shopId={shopId}
           campaignId={monitorId}
           currency={currency}
-          initialData={monitorCache[monitorId]?.data ?? null}
-          cacheFresh={Date.now() - (monitorCache[monitorId]?.at ?? 0) < 15 * 60 * 1000}
-          onLoaded={(next) => setMonitorCache((old) => ({ ...old, [monitorId]: { data: next, at: Date.now() } }))}
+          key={monitorId}
+          onProductsSynced={() => setCacheRevision(value => value + 1)}
           close={() => setMonitorId(null)}
           refreshParent={() => {refresh(); void loadCampaignInventory();}}
         />
@@ -1654,25 +1698,45 @@ function CampaignSkuOverview({data, currency}: {data: CampaignMonitorData; curre
   </section>;
 }
 
-function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cacheFresh, onLoaded, close, refreshParent }: {
-  shopId: string; campaignId: string; currency: string; initialData: CampaignMonitorData | null; cacheFresh: boolean;
-  onLoaded: (data: CampaignMonitorData) => void; close: () => void; refreshParent: () => void;
+function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, close, refreshParent }: {
+  shopId: string; campaignId: string; currency: string;
+  onProductsSynced: () => void; close: () => void; refreshParent: () => void;
 }) {
-  const [data, setData] = useState<CampaignMonitorData | null>(initialData);
+  const [data, setData] = useState<CampaignMonitorData | null>(null);
   const [scale, setScale] = useState<"day" | "week" | "month">("day");
-  const [budget, setBudget] = useState(initialData?.budgetKnown ? String(initialData.budget) : "");
+  const [budget, setBudget] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportResult, setExportResult] = useState("");
+  const [cacheMessage, setCacheMessage] = useState("");
+  const [syncingProducts, setSyncingProducts] = useState(false);
   const loadVersion = useRef(0);
   const load = async () => {
     const version = ++loadVersion.current;
-    const next = await campaignMonitor(campaignId);
-    setData(next); setBudget(next.budgetKnown ? String(next.budget) : ""); onLoaded(next);
+    const next = await campaignMonitor(campaignId, shopId);
+    if (version !== loadVersion.current) return;
+    setData(next); setBudget(next.budgetKnown ? String(next.budget) : "");
   };
-  useEffect(() => { if (!cacheFresh) void load(); }, [campaignId, cacheFresh]);
+  useEffect(() => {
+    void load().catch(error => setCacheMessage(String(error)));
+    return () => { loadVersion.current++; };
+  }, [campaignId, shopId]);
+  async function syncProducts() {
+    setSyncingProducts(true);
+    setCacheMessage("");
+    try {
+      const result = await invoke<{errors: string[]}>(
+        "sync_campaign_cache", {shopId, campaignIds: [campaignId], range: null},
+      );
+      if (result.errors.length) throw new Error(result.errors[0]);
+      onProductsSynced();
+      await load();
+      setCacheMessage("活动商品已同步。");
+    } catch (error) { setCacheMessage(String(error)); }
+    finally { setSyncingProducts(false); }
+  }
   const series = useMemo(() => {
     const grouped = new Map<string, { label: string; spend: number; revenue: number; orders: number; clicks: number; impressions: number }>();
     for (const row of data?.daily ?? []) {
@@ -1756,13 +1820,15 @@ function CampaignMonitorModal({ shopId, campaignId, currency, initialData, cache
       <header className="monitor-heading">
         <div><h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p></div>
         <button type="button" className="monitor-export" disabled={!data || exporting} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
+        <button type="button" className="monitor-export" disabled={syncingProducts || busy} onClick={() => void syncProducts()}>{syncingProducts?"同步中…":"同步活动商品"}</button>
+        {cacheMessage && <p className="monitor-export-result" role="status">{cacheMessage}</p>}
         {exportResult && <p className="monitor-export-result" role="status">{exportResult}</p>}
       </header>
       <CampaignProductPreview data={data} />
       {data && <CampaignSkuOverview key={shopId+":"+campaignId} data={data} currency={currency}/>}
       <OzonBidObservations products={data?.products} key={shopId+":"+campaignId} shopId={shopId} campaignId={campaignId} cpcDay={data?.cpcDay} skuCpc={data?.skuCpc} />
       <div className="monitor-kpis">
-        <div><span>当前周预算</span><strong>{data ? (data.budgetKnown ? money(data.budget, currency) : "—") : "读取中"}</strong><small>{data?.budgetSource || "正在读取本地缓存与 Performance API"}</small></div>
+        <div><span>当前周预算</span><strong>{data ? (data.budgetKnown ? money(data.budget, currency) : "—") : "读取中"}</strong><small>{data?.budgetSource || "正在读取本地缓存"}</small></div>
         <div><span>区间花费</span><strong>{money(total.spend, currency)}</strong><small>{scale === "day" ? "日级" : scale === "week" ? "周级" : "月级"}汇总</small></div>
         <div><span>归因销售额</span><strong>{money(total.revenue, currency)}</strong><small>{total.orders} 个广告订单</small></div>
         <div><span>区间 ROAS</span><strong>{total.spend ? (total.revenue / total.spend).toFixed(2) : "—"}</strong><small>销售额 / 花费</small></div>
@@ -2021,7 +2087,7 @@ export function App() {
             {page === "fbs" && <FbsPage currency={currency} />}{" "}
             {page === "products" && (
               <>
-              {activeShop?.kind === "cross_border" && <WarehouseSwitch key={`warehouse-switch-${activeShop.id}`} shopId={activeShop.id}/>}
+              {activeShop?.kind === "cross_border" && <CrossShopBulk key={activeShop.id} shopId={activeShop.id} shopName={activeShop.name}/>}
               <ProductsPage
                 rows={productRows}
                 currency={currency}
@@ -2124,6 +2190,9 @@ export function App() {
             {page === "wb" && <WbWorkspace section={wbPage} onSection={setWbPage} />}{" "}
             {page === "migration" && <MigrationPage range={range} />}{" "}
             {page === "listing" && <ListingLedgerPage />}{" "}
+            {page === "purchase_tracking" && (activeShop?.kind === "cross_border"
+              ? <PurchaseTrackingPage key={activeShop.id} shopId={activeShop.id} shopName={activeShop.name} />
+              : <p>请切换至跨境店铺查看采购跟踪。</p>)}
             {page === "cross_border_ops" && <CrossBorderOperationsPage range={range} shopName={activeShop?.name || "当前店铺"} enabled={activeShop?.kind === "cross_border"} />}{" "}
             {page === "competitors" && (
               <CompetitorsPage key={activeShop?.id} />

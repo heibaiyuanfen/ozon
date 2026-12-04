@@ -1,0 +1,19 @@
+.purchase-tracking .tracking-form, .purchase-tracking .tracking-table {
+  background: var(--surface, white);
+  border: 1px solid #d6e0eb;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.purchase-tracking .tracking-form { padding: 20px; }
+.tracking-form h2 { margin: 0 0 16px; font-size: 18px; }
+.tracking-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.tracking-fields label { display: grid; gap: 5px; }
+.tracking-fields input { width: 100%; min-width: 0; }
+.tracking-form button + button { margin-left: 8px; }
+.purchase-tracking .pb-tools label { white-space: nowrap; }
+.purchase-tracking .pb-tools input[type="checkbox"] { width: auto; }
+.tracking-table { overflow-x: auto; }
+.tracking-table table { width: 100%; border-collapse: collapse; }
+.tracking-table th, .tracking-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e9f0; overflow-wrap: anywhere; }
+.tracking-table th { background: #f0f5f9; }
+.tracking-table td:last-child { white-space: nowrap; }

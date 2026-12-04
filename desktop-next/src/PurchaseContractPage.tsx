@@ -19,13 +19,13 @@ export function rmbUpper(value:number){
  const jiao=Math.floor(n/10)%10,fen=n%10;if(jiao)result+=digits[jiao]+"角";else if(fen)result+="零";if(fen)result+=digits[fen]+"分";if(!jiao&&!fen)result+="整";return "人民币"+result;
 }
 
-export function PurchaseContractPage(){
+export function PurchaseContractPage({wbShopId}: {wbShopId?: string} = {}){
  const [form,setForm]=useState<Form>(blank),[id,setId]=useState<number|null>(null),[rows,setRows]=useState<Row[]>([]),[message,setMessage]=useState("");
 
  const [orders,setOrders]=useState<PurchaseOption[]>([]),[purchaseId,setPurchaseId]=useState(""),[priceBasis,setPriceBasis]=useState(""),[importing,setImporting]=useState(false);
  useEffect(()=>{
    let active=true;
-   invoke<{orders:PurchaseOption[]}>("purchase_order_command",{command:"list",id:null,payload:null})
+   invoke<{orders:PurchaseOption[]}>("purchase_order_command",{wbShopId,command:"list",id:null,payload:null})
      .then(result=>{if(active)setOrders(result.orders)})
      .catch(error=>{if(active)setMessage("读取采购单失败："+String(error))});
    return ()=>{active=false};
@@ -36,7 +36,7 @@ export function PurchaseContractPage(){
    const taxRate=form.taxRate;
    setImporting(true);
    try {
-     const order=await invoke<{orderNo:string;items:PurchaseItem[]}>("purchase_order_command",{command:"detail",id:Number(purchaseId),payload:null});
+     const order=await invoke<{orderNo:string;items:PurchaseItem[]}>("purchase_order_command",{wbShopId,command:"detail",id:Number(purchaseId),payload:null});
      const sources=order.items.filter(row=>row.productName?.trim() || row.sku?.trim());
      if(!sources.length)throw Error("该采购单没有商品明细。");
      const items=sources.map(row=>{
@@ -55,14 +55,14 @@ export function PurchaseContractPage(){
  }
  const subtotal=useMemo(()=>Math.round(form.items.reduce((s,x)=>s+(Number(x.quantity)||0)*(Number(x.unitPriceExTax)||0),0)*100)/100,[form.items]);
  const tax=Math.round(subtotal*(Number(form.taxRate)||0))/100,total=Math.round((subtotal+tax)*100)/100;
- const loadList=async()=>{const v=await invoke<{contracts:Row[]}>("purchase_contract_command",{command:"list",id:null,payload:null});setRows(v.contracts)};
+ const loadList=async()=>{const v=await invoke<{contracts:Row[]}>("purchase_contract_command",{wbShopId,command:"list",id:null,payload:null});setRows(v.contracts)};
  useEffect(()=>{void loadList().catch(e=>setMessage(String(e)))},[]);
  const set=(key:keyof Form,value:unknown)=>setForm(f=>({...f,[key]:value}));
  const setItem=(index:number,key:keyof Item,value:string|number)=>setForm(f=>({...f,items:f.items.map((x,i)=>i===index?{...x,[key]:value}:x)}));
- const save=async()=>{try{const v=await invoke<{id:number}>("purchase_contract_command",{command:"save",id,payload:form});setId(v.id);setMessage("合同草稿已保存");await loadList()}catch(e){setMessage(String(e))}};
- const open=async(row:Row)=>{try{const detail=await invoke<Form>("purchase_contract_command",{command:"detail",id:row.id,payload:null});setForm(detail);setPurchaseId(detail.sourcePurchaseId?String(detail.sourcePurchaseId):"");setPriceBasis("");setId(row.id);setMessage("")}catch(e){setMessage(String(e))}};
+ const save=async()=>{try{const v=await invoke<{id:number}>("purchase_contract_command",{wbShopId,command:"save",id,payload:form});setId(v.id);setMessage("合同草稿已保存");await loadList()}catch(e){setMessage(String(e))}};
+ const open=async(row:Row)=>{try{const detail=await invoke<Form>("purchase_contract_command",{wbShopId,command:"detail",id:row.id,payload:null});setForm(detail);setPurchaseId(detail.sourcePurchaseId?String(detail.sourcePurchaseId):"");setPriceBasis("");setId(row.id);setMessage("")}catch(e){setMessage(String(e))}};
  const print=()=>{if(!form.sellerName.trim()){setMessage("请先填写乙方名称");return}window.print()};
- const exportWord=async()=>{try{const v=await invoke<{path:string}>("purchase_contract_command",{command:"export_word",id:null,payload:{...form,amountUppercase:rmbUpper(total)}});setMessage(`Word 已导出：${v.path}`)}catch(e){setMessage(String(e))}};
+ const exportWord=async()=>{try{const v=await invoke<{path:string}>("purchase_contract_command",{wbShopId,command:"export_word",id:null,payload:{...form,amountUppercase:rmbUpper(total)}});setMessage(`Word 已导出：${v.path}`)}catch(e){setMessage(String(e))}};
  return <div className="contract-page">
   <header className="contract-hero"><div><span>合同与供应商管理</span><h1>采购合同</h1><p>维护乙方和商品明细，金额、税额及人民币大写自动计算。</p></div><div><button disabled={importing} onClick={()=>{setId(null);setForm(blank());setPurchaseId("");setPriceBasis("");setMessage("")}}><FilePlus2/>新建</button><button className="primary" disabled={importing} onClick={()=>void save()}><Save/>保存草稿</button><button onClick={()=>void exportWord()}><FileDown/>导出 Word</button><button onClick={print}><Printer/>打印 / 导出 PDF</button></div></header>
   <div className="contract-workspace">
