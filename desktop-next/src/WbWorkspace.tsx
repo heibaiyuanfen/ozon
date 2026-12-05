@@ -16,6 +16,10 @@ import { PurchaseOrderPage } from "./PurchaseOrderPage";
 import { PurchaseContractPage } from "./PurchaseContractPage";
 import { PurchaseTrackingPage } from "./PurchaseTrackingPage";
 
+import { WbMonthlyProfit } from "./WbMonthlyProfit";
+import { wbDateBatches, wbReturnOrderIds } from "./wbProfit";
+import { readWbData, estimateWbShipping, wbWarehouseCostKey, type WbWarehouseCost, wbProductCostKey, type WbProductCost } from "./wbProductCosts";
+
 export type WbSection = "purchase_orders" | "contracts" | "purchase_tracking" | "daily" | "orders" | "returns" | "pricing" | "promotions" | "products" | "weekly" | "monthly" | "inventory" | "ad_optimization";
 type Json = Record<string, any>;
 type Row = { id: string; raw: Json; local: Json; updatedAt: string; status: string; day: string; warehouseId?: string | number | null };
@@ -44,9 +48,9 @@ export function WbWorkspace({section,onSection}:{section:WbSection;onSection:(s:
   async function saveConnection(){setSaving(true);setError("");try{if(form.name.trim()){const result=await wbShopCenter<{shopId:string}>("create_shop",{name:form.name,sellerType:"cross_border",currency:"RUB",timezone:"Europe/Moscow",token:form.token});setShop(result.shopId)}else{if(!shop)throw new Error("请输入新店铺名称");await wbShopCenter("rotate_token",{shopId:shop,token:form.token})}setForm({name:"",token:""});await loadShops();setSettings(false)}catch(e){setError(String(e))}finally{setSaving(false)}}
   const currency: Currency = shops.find(item => item.id === shop)?.sellerType === "cross_border" ? "CNY" : "RUB";
   return <div className="wb-workspace">
-    <header className="wbo-header"><div><span className="wbo-eyebrow">WILDBERRIES · 跨境经营工作台</span><h1>{section==="purchase_orders"?"采购单添加":section==="contracts"?"采购合同":section==="purchase_tracking"?"采购跟踪":section==="weekly"?"经营周报":section==="monthly"?"经营月报":section==="products"?"商品中心":section==="promotions"?"促销活动":section==="ad_optimization"?"广告优化与评估":section==="inventory"?"库存管理":section==="pricing"?"价格与利润监控":section==="daily"?"经营总览":section==="orders"?"订单中心":"退货中心"}</h1><p>{section==="weekly"||section==="monthly"?"按莫斯科日期汇总已同步的 WB 订单。":section==="products"?"查看当前店铺的商品与图片资料。":section==="promotions"?"查看当前店铺的 Wildberries 促销日历。":section==="ad_optimization"?"评估搜索词组的转化与成本，筛选放量和止损候选。":"每日经营、履约进度与海外仓协同"}</p></div><div className="wbo-actions"><select aria-label="WB 店铺" value={shop} onChange={e=>setShop(e.target.value)}>{!shops.length&&<option value="">请接入 WB 店铺</option>}{shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button onClick={()=>setSettings(true)}><Settings2 size={16}/>店铺连接</button></div></header>
+    <header className="wbo-header"><div><span className="wbo-eyebrow">WILDBERRIES · 跨境经营工作台</span><h1>{section==="purchase_orders"?"采购单添加":section==="contracts"?"采购合同":section==="purchase_tracking"?"采购跟踪":section==="weekly"?"经营周报":section==="monthly"?"月报利润":section==="products"?"商品中心":section==="promotions"?"促销活动":section==="ad_optimization"?"广告优化与评估":section==="inventory"?"库存管理":section==="pricing"?"价格与利润监控":section==="daily"?"经营总览":section==="orders"?"订单中心":"退货中心"}</h1><p>{section==="weekly"||section==="monthly"?"按莫斯科日期汇总已同步的 WB 订单。":section==="products"?"查看当前店铺的商品与图片资料。":section==="promotions"?"查看当前店铺的 Wildberries 促销日历。":section==="ad_optimization"?"评估搜索词组的转化与成本，筛选放量和止损候选。":"每日经营、履约进度与海外仓协同"}</p></div><div className="wbo-actions"><select aria-label="WB 店铺" value={shop} onChange={e=>setShop(e.target.value)}>{!shops.length&&<option value="">请接入 WB 店铺</option>}{shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><button onClick={()=>setSettings(true)}><Settings2 size={16}/>店铺连接</button></div></header>
     {error&&<div role="alert" className="wbo-error">{error}</div>}
-    {shop?section==="purchase_orders"?<PurchaseOrderPage key={shop} wbShopId={shop}/>:section==="contracts"?<PurchaseContractPage key={shop} wbShopId={shop}/>:section==="purchase_tracking"?<PurchaseTrackingPage key={shop} shopId={shop} shopName={shops.find(item=>item.id===shop)?.name||"WB 店铺"} wb/>:section==="ad_optimization"?<WbAdOptimization key={shop} shopId={shop} defaultFrom={before(7)} defaultTo={before(1)} maxDate={today()}/>:section==="inventory"?<WbInventory key={shop} shopId={shop}/>:section==="weekly"?<WbWeeklyReport key={shop} shopId={shop} currency={currency}/>:section==="monthly"?<WbPeriodReport key={shop+section} shopId={shop} period={section} currency={currency}/>:section==="products"?<WbProductEditor key={shop} shopId={shop}/>:section==="promotions"?<WbPromotions key={shop} shopId={shop}/>:section==="pricing"?<WbPricing key={shop} shopId={shop}/>:<Operations key={shop} shopId={shop} currency={currency} section={section} onSection={onSection}/>:<section className="wbo-panel wbo-empty"><Boxes size={40}/><h2>连接店铺，开始管理多个海外仓</h2><p>同步 FBS、DBS 订单和平台退货记录，按仓库安排备货与取件。</p><button className="primary" onClick={()=>setSettings(true)}>接入 WB 店铺</button></section>}
+    {shop?section==="purchase_orders"?<PurchaseOrderPage key={shop} wbShopId={shop}/>:section==="contracts"?<PurchaseContractPage key={shop} wbShopId={shop}/>:section==="purchase_tracking"?<PurchaseTrackingPage key={shop} shopId={shop} shopName={shops.find(item=>item.id===shop)?.name||"WB 店铺"} wb/>:section==="ad_optimization"?<WbAdOptimization key={shop} shopId={shop} defaultFrom={before(7)} defaultTo={before(1)} maxDate={today()}/>:section==="inventory"?<WbInventory key={shop} shopId={shop}/>:section==="weekly"?<WbWeeklyReport key={shop} shopId={shop} currency={currency}/>:section==="products"?<WbProductEditor key={shop} shopId={shop}/>:section==="promotions"?<WbPromotions key={shop} shopId={shop}/>:section==="pricing"?<WbPricing key={shop} shopId={shop}/>:<Operations key={shop} shopId={shop} currency={currency} section={section} onSection={onSection}/>:<section className="wbo-panel wbo-empty"><Boxes size={40}/><h2>连接店铺，开始管理多个海外仓</h2><p>同步 FBS、DBS 订单和平台退货记录，按仓库安排备货与取件。</p><button className="primary" onClick={()=>setSettings(true)}>接入 WB 店铺</button></section>}
     {settings&&<div className="wbo-overlay"><form className="wbo-dialog" onSubmit={e=>{e.preventDefault();void saveConnection()}}><div className="wbo-heading"><h2>店铺连接</h2><button type="button" aria-label="关闭" onClick={()=>setSettings(false)}><X size={18}/></button></div><p>已有店铺选择后更新 Token；新增店铺填写名称。凭据沿用本机加密保存。</p><label>当前店铺<select value={shop} onChange={e=>setShop(e.target.value)}><option value="">新增店铺</option>{shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>新增店铺名称（更新现有连接时留空）<input value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>API Token<input required type="password" autoComplete="new-password" value={form.token} onChange={e=>setForm({...form,token:e.target.value})}/></label><p>订单与仓库需要 Marketplace 权限；退货件需要 Analytics 权限；退货申请需要 Buyers returns 权限。仅执行数据读取。</p>{error&&<p className="wbo-error">{error}</p>}<button className="primary" disabled={saving}>{saving?"保存中…":"保存连接"}</button></form></div>}
   </div>
 }
@@ -68,7 +72,61 @@ function wbOrderAmount({ raw }: Pick<Row, "raw">) {
 
 type AdDay = {day:string; spend:number; attributedSales:number; detail?: {orders:number|null; products:Record<string,[number,number,number]>|null}|null};
 
-type WbDaily = [string, { total: number; cancelled: number; amount: number; missing: number }][];
+type DailyProfit = { total:number; cancelled:number; returned:number; amount:number; missing:number; cost:number; costMissing:number; first:number; handling:number; last:number; direct:number; shippingMissing:number };
+type WbDaily = [string, DailyProfit][];
+
+function WbEstimatedProfit({shopId,currency,daily,revision,filtered,onRange}: {
+  shopId:string;currency:Currency;daily:WbDaily;revision:number;filtered:boolean;onRange:(days:number)=>void;
+}) {
+  const [ads,setAds] = useState<Record<string,number>>({});
+  useEffect(() => {
+    let active=true;
+    void invoke<AdDay[]>("wb_operations",{action:"ads_list",payload:{shopId}})
+      .then(rows=>{ if(active) setAds(Object.fromEntries(rows.map(row=>[row.day,row.spend]))); })
+      .catch(()=>{ if(active) setAds({}); });
+    return ()=>{active=false;};
+  },[shopId,revision]);
+  const divisor=currency==="CNY"?wbRubPerCny:1;
+  const costMultiplier=currency==="CNY"?1:wbRubPerCny;
+  const totals=daily.reduce((total,[day,row])=>({
+    sold:total.sold+row.total-row.cancelled-row.returned,
+    cancelled:total.cancelled+row.cancelled, returned:total.returned+row.returned,
+    sales:total.sales+row.amount/divisor, cost:total.cost+row.cost*costMultiplier,
+    ad:total.ad+(ads[day]??0), missing:total.missing+row.missing+row.costMissing,
+    adDays:total.adDays+Number(Object.hasOwn(ads,day)),
+  }),{sold:0,cancelled:0,returned:0,sales:0,cost:0,ad:0,missing:0,adDays:0});
+  const adComplete=!filtered && daily.length>0 && totals.adDays===daily.length;
+  const freightFields=[["first","头程运费"],["handling","海外仓操作费"],["last","预估尾程运费"],["direct","国内直发费用"]] as const;
+  const freightTotal=daily.reduce((sum,[,d])=>sum+d.first+d.handling+d.last+d.direct,0)*costMultiplier;
+  const incomplete=daily.reduce((sum,[,d])=>sum+d.shippingMissing,0);
+  const available=adComplete && !totals.missing && !incomplete;
+  return <section className="wbo-panel">
+    <div className="wbo-heading"><h2>实时预估利润</h2><div className="wbo-actions">
+      {[["今日",1],["最近7天",7],["最近30天",30]].map(([label,days])=>
+        <button key={label} onClick={()=>onRange(Number(days))}>{label}</button>)}
+    </div></div>
+    <dl className="wb-finance-kpis">
+      <div><dt>有效销量</dt><dd>{totals.sold}</dd></div><div><dt>取消</dt><dd>{totals.cancelled}</dd></div>
+      <div><dt>退货 / 拒收</dt><dd>{totals.returned}</dd></div>
+      <div><dt>有效订单额</dt><dd>{money(totals.sales,currency)}</dd></div>
+      <div><dt>商品成本</dt><dd>{money(totals.cost,currency)+(daily.some(([,row])=>row.costMissing)?`（缺 ${daily.reduce((n,[,d])=>n+d.costMissing,0)} 件）`:"")}</dd></div>
+      <div><dt>广告费 · {totals.adDays}/{daily.length} 天</dt><dd>{adComplete?money(totals.ad,currency):"待确认"}</dd></div>
+      {freightFields.map(([field,label])=><div key={field}><dt>{label} · 已知小计</dt><dd>{money(daily.reduce((sum,[,d])=>sum+d[field],0)*costMultiplier,currency)}</dd></div>)}
+      <div><dt>周期预估利润</dt><dd>{available?money(totals.sales-totals.cost-totals.ad-freightTotal,currency):"待确认"}</dd></div>
+    </dl>
+    <p>按上方日期筛选。预估利润 = 排除取消和退货后的订单额 − 商品成本 − 仓配运费 − 广告费。海外仓尾程（元/件）=（长宽高分别四舍五入至整数厘米后相乘 ÷ 1000 − 1）× 2 + 8。国内直发读取价格与利润监控中的国内段、国际段和清关费用。{incomplete>0 && `有 ${incomplete} 件有效订单的仓库类型或费用资料待补齐。`}{filtered?"请清除商品、仓库和配送筛选后查看整店广告利润。":totals.missing?"有订单金额或商品成本尚未补齐。":""}</p>
+    <div className="wbo-table-wrap"><table><thead><tr><th>日期</th><th>销售额</th><th>商品成本</th>{freightFields.map(([key,label])=><th key={key}>{label}小计</th>)}<th>广告费</th><th>当天预估利润</th></tr></thead>
+      <tbody>{[...daily].reverse().map(([day,row])=>{
+        const covered=!filtered && Object.hasOwn(ads,day);
+        const cost=row.cost*costMultiplier;
+        return <tr key={day}><td>{day}</td><td>{row.missing?"待确认":money(row.amount/divisor,currency)}</td>
+          <td>{money(cost,currency)+(row.costMissing?`（缺 ${row.costMissing} 件）`:"")}</td>{freightFields.map(([key])=><td key={key}>{money(row[key]*costMultiplier,currency)}</td>)}<td>{covered?money(ads[day],currency):"—"}</td>
+          <td>{covered && !row.missing && !row.costMissing && !row.shippingMissing?money(row.amount/divisor-cost-ads[day]-(row.first+row.handling+row.last+row.direct)*costMultiplier,currency):"待确认"}</td></tr>;
+      })}</tbody></table></div>
+  </section>;
+}
+
+
 
 function WbAdvertising({revision,currency,shopId,from,to,orders,busy,salesKeys,daily,onDay,onRange,activeSeries}:{shopId:string;from:string;to:string;orders:Row[];busy:boolean;salesKeys:string[];daily:WbDaily;onDay:(day:string)=>void;onRange:(days:number)=>void;activeSeries:string;revision:number;currency:Currency}) {
   const [ads,setAds]=useState<AdDay[]>([]);
@@ -122,7 +180,7 @@ function WbAdvertising({revision,currency,shopId,from,to,orders,busy,salesKeys,d
   });
   const sales = daily.reduce((sum, [, day]) => sum + day.amount, 0);
   const hasMissingAmount = daily.some(([, day]) => day.missing > 0);
-  const sold = daily.reduce((sum, [, day]) => sum + day.total - day.cancelled, 0);
+  const sold = daily.reduce((sum, [, day]) => sum + day.total - day.cancelled - day.returned, 0);
   const total = daily.reduce((sum, [, day]) => sum + day.total, 0);
   const tacos = ratio(adTotals[0], hasMissingAmount ? null : sales * salesFactor);
   return <>
@@ -145,7 +203,7 @@ function WbAdvertising({revision,currency,shopId,from,to,orders,busy,salesKeys,d
         </div>
       </div>
       <WbDashboardMetrics metrics={[
-        ["销售额", hasMissingAmount ? "—" : displaySales(sales)], ["销量", sold], ["订单量", total], ["广告花费", displayAd(adTotals[0])],
+        ["销售额", hasMissingAmount ? "—" : displaySales(sales)], ["销量", sold], ["订单量", total], ["取消",daily.reduce((sum,[,d])=>sum+d.cancelled,0)], ["退货 / 拒收",daily.reduce((sum,[,d])=>sum+d.returned,0)], ["广告花费", displayAd(adTotals[0])],
       ]}/>
       <WbOrderTrend currency={currency} daily={daily.map(([day, row]) => [day, { ...row, amount: row.amount * salesFactor }])} spend={spendByDay} onDay={onDay}/>
       <p className="wbo-muted">点击日期或数据点查看订单。金额以 {currency} 显示，换算按 ¥1 = ₽12.5 估算。广告缺失日期留空。</p>
@@ -203,7 +261,7 @@ function WbDashboardMetrics({ title, metrics }: { title?: string; metrics: [stri
 type SalesSeries = { name: string; keys: string[] };
 
 function salesProductKey(row: Row) {
-  const id = value(row.raw.nmId ?? row.raw.nm_id).trim();
+  const id = value(row.raw.nmId || row.raw.nmID || row.raw.nm_id || row.raw.nmid).trim();
   if (id && id !== "0") return "id:" + id;
   const article = value(row.raw.article || row.raw.supplierArticle).trim();
   return article ? "article:" + article : "";
@@ -269,16 +327,18 @@ function Operations({shopId,currency,section,onSection}:{shopId:string;currency:
     syncing.current = true;
     setBusy(true);
     setError("");
-    const range = {shopId, from: automatic ? before(6) : from, to: automatic ? today() : to};
+    const ranges = wbDateBatches(automatic ? before(6) : from, automatic ? today() : to);
     const errors: string[] = [];
     try {
-      try { await api("sync", range); } catch (reason) { errors.push("订单与退货：" + String(reason)); }
-      if (section === "daily" || automatic) {
+      for (const range of ranges) {
+        try { await api("sync", {...range,shopId}); } catch (reason) { errors.push("订单与退货：" + String(reason)); }
+        if (section !== "daily" && section !== "monthly" && !automatic) continue;
         try {
-          await invoke("wb_operations", {action:"ads_sync", payload:range});
+          await invoke("wb_operations", {action:"ads_sync", payload:{...range,shopId}});
           if (alive.current) setAdRevision(value => value + 1);
         } catch (reason) { errors.push("广告：" + String(reason)); }
       }
+      if (!errors.length && ranges.length && (automatic || section==="daily")) localStorage.setItem("wb-daily-profit-sync:"+shopId,today());
       await refresh();
       if (alive.current && errors.length) setError(errors.join("；"));
     } finally {
@@ -286,7 +346,7 @@ function Operations({shopId,currency,section,onSection}:{shopId:string;currency:
       if (alive.current) setBusy(false);
     }
   }
-  useEffect(()=>{localStorage.setItem(`wb-auto-${shopId}`,String(auto));if(!auto)return;const timer=setInterval(()=>void sync(true),60*60*1000);return()=>clearInterval(timer)},[auto,from,to,shopId,data.running,section]);
+  useEffect(()=>{localStorage.setItem(`wb-auto-${shopId}`,String(auto));if(!auto && section!=="daily")return;const tick=()=>{if(!loading && !document.hidden && (auto || localStorage.getItem("wb-daily-profit-sync:"+shopId)!==today()))void sync(true)};if(!auto)tick();const timer=setInterval(tick,60*60*1000);return()=>clearInterval(timer)},[auto,from,to,shopId,data.running,section,loading]);
   useEffect(()=>{setPage(0)},[warehouse,model,status,query,from,to,section,allReturns,returnSource,salesKeys]);
   useEffect(()=>{setStatus(s=>!s||(section==="returns"?returnStages:stages)[s]?s:"");setQuery("")},[section]);
   const whName=(id:unknown)=>{const s=value(id);return data.warehouses.find(w=>value(w.raw.id)===s)?.raw.name||(s?`仓库 ${s}`:"待关联仓库")};
@@ -299,13 +359,61 @@ function Operations({shopId,currency,section,onSection}:{shopId:string;currency:
   }, [scopedOrders, salesKeys]);
   const returns=useMemo(()=>data.returns.filter(r=>byWh(r,true)&&(allReturns||r.day>=from&&r.day<=to)),[data.returns,warehouse,allReturns,from,to]);
   const reminders=data.returns.filter(r=>byWh(r,true)&&["pickup","expired"].includes(r.status));
-  const activeOrders=orders.filter(r=>!["cancelled","returning"].includes(r.status));
+  const {matched,unmatched}=useMemo(()=>wbReturnOrderIds(data.orders,data.returns),[data.orders,data.returns]);
+  const returned=(row:Row)=>row.status==="returning" || matched.has(row.id);
+  const activeOrders=orders.filter(row=>row.status!=="cancelled" && !returned(row));
   const amount=wbOrderAmount;
   const amountMissing=activeOrders.filter(r=>!Number.isFinite(amount(r))||amount(r)===0).length;
   const orderAmount=activeOrders.reduce((s,r)=>s+(Number.isFinite(amount(r))?amount(r):0),0);
   const list=(section==="returns"?returns:orders).filter(r=>(!status||r.status===status)&&(section!=="returns"||!returnSource||r.raw._source===returnSource)&&`${r.id} ${r.raw.id||r.raw.saleID||""} ${r.raw.orderId||""} ${r.raw.srid||""} ${r.raw.article||r.raw.supplierArticle||""} ${r.raw.nmId||r.raw.nm_id||""} ${r.raw.imt_name||r.raw.subjectName||r.raw.subject||""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const pages=Math.max(1,Math.ceil(list.length/50)),currentPage=Math.min(page,pages-1),shown=list.slice(currentPage*50,currentPage*50+50);
-  const daily=useMemo(()=>{const ds:Record<string,{total:number;cancelled:number;amount:number;missing:number}>={};if(!from||!to||!Number.isFinite(Date.parse(from)))return [];for(let d=new Date(`${from}T12:00:00Z`);d.toISOString().slice(0,10)<=to&&Object.keys(ds).length<366;d.setUTCDate(d.getUTCDate()+1))ds[d.toISOString().slice(0,10)]={total:0,cancelled:0,amount:0,missing:0};for(const r of orders){if(ds[r.day]){ds[r.day].total++;if(["cancelled","returning"].includes(r.status))ds[r.day].cancelled++;else { const orderValue = amount(r); if (orderValue > 0) ds[r.day].amount += orderValue; else ds[r.day].missing++; }}}return Object.entries(ds)},[orders,from,to]);
+  const [costVersion,setCostVersion]=useState(0);
+  const costs=useMemo(()=>readWbData<WbProductCost>(wbProductCostKey(shopId)),[shopId,costVersion]);
+  const warehouseRules=useMemo(()=>readWbData<WbWarehouseCost>(wbWarehouseCostKey(shopId)),[shopId,costVersion]);
+  const [directFees,setDirectFees]=useState<Record<string,Parameters<typeof estimateWbShipping>[2]>>({});
+  useEffect(()=>{
+    if(section!=="monthly")return;
+    let active=true;
+    invoke<{costs?:typeof directFees}>("wb_pricing",{action:"load",payload:{shopId}})
+      .then(data=>{if(active)setDirectFees(data.costs??{});}).catch(e=>{if(active)setError(String(e));});
+    const update=()=>setCostVersion(n=>n+1);
+    window.addEventListener("wb-warehouse-cost-change",update);
+    return ()=>{active=false;window.removeEventListener("wb-warehouse-cost-change",update);};
+  },[section,shopId]);
+  function orderWarehouse(row:Row){return value(row.raw.warehouseId||row.warehouseId);}
+  function shipping(row:Row){
+    const key=salesProductKey(row), id=key.startsWith("id:")?key.slice(3):"";
+    return estimateWbShipping(warehouseRules["id:"+orderWarehouse(row)],costs[id],directFees["direct:"+id]);
+  }
+  const [costId,setCostId]=useState("");
+  const [draftCost,setDraftCost]=useState("");
+  function editCost(id:string){
+    if(id){setDraftCost(String(costs[id]?.purchase??""));setCostId(id);}
+  }
+  const daily=useMemo<WbDaily>(() => {
+    const days = new Map<string,DailyProfit>();
+
+    for(let date=Date.parse(from);date<=Date.parse(to)&&days.size<366;date+=86400000) {
+      days.set(new Date(date).toISOString().slice(0,10),{total:0,cancelled:0,returned:0,amount:0,missing:0,cost:0,costMissing:0,first:0,handling:0,last:0,direct:0,shippingMissing:0});
+    }
+    for(const order of orders) {
+      const day=days.get(order.day);
+      if(!day)continue;
+      day.total++;
+      if(order.status==="returning" || matched.has(order.id)) {day.returned++;continue;}
+      if(order.status==="cancelled") {day.cancelled++;continue;}
+      const current=wbOrderAmount(order);
+      if(current>0)day.amount+=current;
+      else day.missing++;
+      const saved=String(costs[salesProductKey(order).replace(/^id:/,"")]?.purchase??"");
+      if(saved?.trim() && Number.isFinite(Number(saved)) && Number(saved)>=0) day.cost+=Number(saved);
+      else day.costMissing++;
+      const freight=shipping(order);
+      if(Object.values(freight).some(v=>v===null))day.shippingMissing++;
+      for(const field of ["first","handling","last","direct"] as const)day[field]+=freight[field]??0;
+    }
+    return [...days];
+  },[orders,matched,from,to,costs,warehouseRules,directFees]);
   async function save(row:Row,local:Json,kind="return"){setSaving(true);setError("");try{await api("save_local",{shopId,id:row.id,kind,local});await refresh();setEdit(null)}catch(e){setError(String(e))}finally{setSaving(false)}}
   function exportRows(){const heading=section==="returns"?["退货编号","原订单号/SRID","来源","仓库","状态","日期","取件地址","取件截止日"]:["订单号","仓库","配送模式","状态","创建日期","货号","平台状态"];
     const rows=list.map(r=>section==="returns"?[r.raw.id||r.raw.saleID||r.raw.shkId,r.raw.orderId||r.raw.srid,sourceLabel(r.raw._source),whName(r.warehouseId),returnStages[r.status],r.day,r.local.address||r.raw.dstOfficeAddress,r.local.due]:[r.raw.id,whName(r.raw.warehouseId),r.raw._model,stages[r.status],r.day,r.raw.article,`${r.raw.supplierStatus||""}/${r.raw.wbStatus||""}`]);
@@ -316,8 +424,36 @@ function Operations({shopId,currency,section,onSection}:{shopId:string;currency:
     onSection("orders");
   }, [onSection]);
   return <>
-    <section className="wbo-toolbar wbo-panel"><label>开始日期<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>结束日期<input type="date" value={to} min={from} max={today()} onChange={e=>setTo(e.target.value)}/></label><label>海外仓<select value={warehouse} onChange={e=>setWarehouse(e.target.value)}><option value="">全部仓库</option>{data.warehouses.map(w=><option key={w.id} value={value(w.raw.id)}>{w.raw.name} · {w.raw.id}</option>)}<option value="unknown">待关联仓库</option></select></label><label>配送模式<select value={model} disabled={section==="returns"} onChange={e=>setModel(e.target.value)}><option value="">FBS + DBS</option><option value="fbs">FBS</option><option value="dbs">DBS</option></select></label><button className="primary" disabled={running||!from||!to||to<from||(Date.parse(to)-Date.parse(from))/86400000>29} onClick={()=>void sync()}><RefreshCw size={16} className={running?"spin":""}/>{running?"正在同步…":section==="daily"?"同步订单、退货与广告":"同步订单与退货"}</button><label className="wbo-check"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>每小时自动同步（含广告）</label><small>莫斯科日期 · 订单单次最多 30 天 · 退货独立回补近 90 天 · 自动同步在 WB 工作台打开时运行</small></section>
-    {section === "daily" && <WbAdvertising revision={adRevision} currency={currency} shopId={shopId} from={from} to={to} orders={data.orders} busy={running} salesKeys={salesKeys} daily={daily} onDay={openOrderDay} onRange={days => { setFrom(before(days - 1)); setTo(today()); }} activeSeries={activeSeries}/>}
+    <section className="wbo-toolbar wbo-panel"><label>开始日期<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label><label>结束日期<input type="date" value={to} min={from} max={today()} onChange={e=>setTo(e.target.value)}/></label><label>海外仓<select value={warehouse} onChange={e=>setWarehouse(e.target.value)}><option value="">全部仓库</option>{data.warehouses.map(w=><option key={w.id} value={value(w.raw.id)}>{w.raw.name} · {w.raw.id}</option>)}<option value="unknown">待关联仓库</option></select></label><label>配送模式<select value={model} disabled={section==="returns"} onChange={e=>setModel(e.target.value)}><option value="">FBS + DBS</option><option value="fbs">FBS</option><option value="dbs">DBS</option></select></label><button className="primary" disabled={running||!from||!to||to<from||(Date.parse(to)-Date.parse(from))/86400000>365} onClick={()=>void sync()}><RefreshCw size={16} className={running?"spin":""}/>{running?"正在同步…":(section==="daily"||section==="monthly")?"同步订单、退货与广告":"同步订单与退货"}</button><label className="wbo-check"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>每小时自动同步（含广告）</label><small>莫斯科日期 · 长周期分批同步 · 退货独立回补近 90 天 · 总览打开时每日更新</small></section>
+    {section==="monthly" && <section className="wbo-panel"><h2>发货仓与运费规则</h2><div className="wbo-table-wrap"><table><thead><tr><th>订单发货仓</th><th>发货类型</th><th>单件海外仓操作费（CNY）</th></tr></thead><tbody>{[...new Set(orders.map(orderWarehouse))].map(id=>{
+      const key="id:"+id,rule=warehouseRules[key];
+      function update(next:WbWarehouseCost){
+        const storage=wbWarehouseCostKey(shopId);
+        localStorage.setItem(storage,JSON.stringify({...readWbData(storage),[key]:next}));
+        window.dispatchEvent(new Event("wb-warehouse-cost-change"));
+      }
+      return <tr key={id}><td>{whName(id)}<small>{id}</small></td><td><select disabled={!id} value={rule?.kind??""} onChange={e=>update({kind:e.target.value as WbWarehouseCost["kind"],handling:rule?.handling??""})}><option value="" disabled>待确认</option><option value="overseas">海外仓</option><option value="domestic">国内直发</option></select></td><td>{rule?.kind==="overseas"?<input aria-label="单件操作费" type="number" min="0" step="any" value={rule.handling} onChange={e=>update({...rule,handling:e.target.value})}/>:"—"}</td></tr>;
+    })}</tbody></table></div></section>}
+    {section === "monthly" && <WbEstimatedProfit shopId={shopId} currency={currency} daily={daily} revision={adRevision}
+      filtered={!!(warehouse || model || salesKeys.length)} onRange={days=>{setFrom(before(days-1));setTo(today());}} />}
+    {section==="monthly" && <section className="wbo-panel"><div className="wbo-heading"><h2>商品与订单明细</h2><span>双击商品行可编辑单件商品成本</span></div>
+    <div className="wbo-table-wrap" style={{maxHeight:480}}><table><thead><tr>{["下单日期","订单号","商品 / 货号","WB 商品 ID","发货仓 / 类型","头程 / 操作费（CNY）","预估尾程（CNY）","直发费用（CNY）","状态","订单金额","单件成本（CNY）","计入成本（CNY）"].map(label=><th key={label}>{label}</th>)}</tr></thead>
+    <tbody>{orders.map(row=>{
+      const key=salesProductKey(row), id=key.startsWith("id:")?key.slice(3):"";
+      const unit=String(costs[id]?.purchase??"").trim(), excluded=returned(row)||row.status==="cancelled";
+      const wh=orderWarehouse(row),kind=warehouseRules["id:"+wh]?.kind,fees=shipping(row);
+      const show=(v:number|null)=>excluded?"0":v===null?"待补齐":money(v,"CNY");
+      return <tr key={row.id} onDoubleClick={()=>editCost(id)}><td>{row.day}</td><td>{row.raw.id||row.id}</td><td>{row.raw.article||row.raw.supplierArticle}<small>{row.raw.imt_name||row.raw.subjectName||row.raw.subject}</small></td><td>{id||"缺少商品 ID"}</td><td>{whName(wh)}<small>{kind==="overseas"?"海外仓":kind==="domestic"?"国内直发":"类型待确认"}</small></td><td>{kind==="overseas"?show(fees.first)+" / "+show(fees.handling):"—"}</td><td>{kind==="overseas"?show(fees.last):"—"}</td><td>{kind==="domestic"?show(fees.direct):"—"}</td><td>{returned(row)?"退货 / 拒收":stages[row.status]||row.status}</td><td>{wbOrderAmount(row)>0?money(wbOrderAmount(row)/(currency==="CNY"?wbRubPerCny:1),currency):"—"}</td><td><button disabled={!id} onClick={()=>editCost(id)}>{unit||"补充成本"}</button></td><td>{excluded?"0":unit||"待补齐"}</td></tr>;
+    })}</tbody></table></div>{!orders.length&&<p>所选日期暂无订单。</p>}</section>}
+    {costId&&<div className="wbo-overlay"><form className="wbo-dialog" onSubmit={e=>{
+      e.preventDefault();
+      const key=wbProductCostKey(shopId), current=readWbData<WbProductCost>(key);
+      try{localStorage.setItem(key,JSON.stringify({...current,[costId]:{...current[costId],purchase:draftCost}}));}
+      catch(err){setError(String(err));return;}
+      setCostVersion(n=>n+1);setCostId("");
+    }}><h2>编辑商品成本</h2><p>WB 商品 {costId} · 与商品中心共用</p><label>单件商品成本（CNY）<input autoFocus required type="number" min="0" step="any" value={draftCost} onChange={e=>setDraftCost(e.target.value)}/></label><div className="wbo-actions"><button type="button" onClick={()=>setCostId("")}>取消</button><button className="primary">保存成本</button></div></form></div>}
+    {section==="monthly"&&<WbMonthlyProfit shopId={shopId} currency={currency} today={today()}/>}
+    {section === "daily" && <WbAdvertising revision={adRevision} currency={currency} shopId={shopId} from={from} to={to} orders={data.orders.map(row=>matched.has(row.id)?{...row,status:"returning"}:row)} busy={running} salesKeys={salesKeys} daily={daily} onDay={openOrderDay} onRange={days => { setFrom(before(days - 1)); setTo(today()); }} activeSeries={activeSeries}/>}
     {(section === "daily" || (section === "orders" && salesKeys.length > 0)) &&
       <section className="wbo-panel" id="wb-sales-filter">
         <div className="wbo-heading"><h2>商品销售筛选</h2><button disabled={!salesKeys.length}
@@ -355,12 +491,12 @@ function Operations({shopId,currency,section,onSection}:{shopId:string;currency:
       </section>}
     {error&&<div className="wbo-error" role="alert">{error}</div>}
     {section==="orders" && <WbReconciliation key={from+"/"+to} shopId={shopId} from={from} to={to} disabled={running}/>}
-    {reminders.length>0&&<div className="wbo-reminder" role="status"><BellRing size={22}/><div><b>{reminders.length} 件退货需要安排取件或核实</b><p>{reminders.slice(0,3).map(r=>`${r.raw.orderId||r.raw.srid||r.raw.id||r.raw.shkId} · ${whName(r.warehouseId)}${(r.local.due||r.raw.expiredDt)?` · 截止 ${r.local.due||value(r.raw.expiredDt).slice(0,10)}`:""}`).join("；")}</p></div><button onClick={()=>{onSection("returns");setStatus("pickup");setAllReturns(true)}}>查看取件清单</button></div>}
+    {section!=="monthly"&&reminders.length>0&&<div className="wbo-reminder" role="status"><BellRing size={22}/><div><b>{reminders.length} 件退货需要安排取件或核实</b><p>{reminders.slice(0,3).map(r=>`${r.raw.orderId||r.raw.srid||r.raw.id||r.raw.shkId} · ${whName(r.warehouseId)}${(r.local.due||r.raw.expiredDt)?` · 截止 ${r.local.due||value(r.raw.expiredDt).slice(0,10)}`:""}`).join("；")}</p></div><button onClick={()=>{onSection("returns");setStatus("pickup");setAllReturns(true)}}>查看取件清单</button></div>}
     {section==="daily"?<> <section className="wbo-panel"><div className="wbo-heading"><h2>履约进度</h2><button onClick={()=>onSection("orders")}>进入订单中心 →</button></div><div className="wbo-stages">{Object.entries(stages).map(([s,label])=><button key={s} onClick={()=>{onSection("orders");setTimeout(()=>setStatus(s),0)}}><span className={`wbo-dot ${s}`}/><span>{label}</span><b>{orders.filter(r=>r.status===s).length}</b></button>)}</div></section>
       <div className="wbo-kpis">{[["周期订单量",orders.length,"平台订单明细",ShoppingBag],["扣除取消 / 拒收后订单额",money(orderAmount / (currency === "CNY" ? wbRubPerCny : 1), currency),amountMissing?`${amountMissing} 单金额或 RUB 币种缺失`:"订单额，非结算收入",Boxes],["待备货订单",orders.filter(r=>r.status==="awaiting_preparation").length,"按所选仓库安排备货",Truck],["取件 / 超期待核实",reminders.length,"跨日期待办，避免漏取",ArrowDownLeft]].map(([label,v,note,Icon])=>{const I=Icon as typeof Boxes;return <section className="wbo-panel wbo-kpi" key={String(label)}><span><I size={18}/>{String(label)}</span><strong>{String(v)}</strong><small>{String(note)}</small></section>})}</div>
-      <section className="wbo-panel"><div className="wbo-heading"><h2>每日经营明细</h2><span>按订单创建日归属</span></div><div className="wbo-table-wrap"><table><thead><tr><th>日期</th><th>订单量</th><th>取消 / 拒收</th><th>扣除取消 / 拒收后订单量</th><th>扣除取消 / 拒收后订单额</th><th>查看</th></tr></thead><tbody>{[...daily].reverse().map(([day,d])=><tr key={day}><td>{day}</td><td>{d.total}</td><td>{d.cancelled}</td><td>{d.total-d.cancelled}</td><td>{money(d.amount / (currency === "CNY" ? wbRubPerCny : 1), currency)}</td><td><button onClick={()=>{setFrom(day);setTo(day);onSection("orders")}}>订单明细</button></td></tr>)}</tbody></table></div></section>
+      <section className="wbo-panel"><div className="wbo-heading"><h2>每日经营明细</h2><span>按订单创建日归属{unmatched>0 && ` · 店铺有 ${unmatched} 条退货未关联订单`}</span></div><div className="wbo-table-wrap"><table><thead><tr><th>日期</th><th>订单量</th><th>取消</th><th>退货 / 拒收</th><th>有效订单量</th><th>有效订单额</th><th>查看</th></tr></thead><tbody>{[...daily].reverse().map(([day,d])=><tr key={day}><td>{day}</td><td>{d.total}</td><td>{d.cancelled}</td><td>{d.returned}</td><td>{d.total-d.cancelled-d.returned}</td><td>{money(d.amount / (currency === "CNY" ? wbRubPerCny : 1), currency)}</td><td><button onClick={()=>{setFrom(day);setTo(day);onSection("orders")}}>订单明细</button></td></tr>)}</tbody></table></div></section>
       <section className="wbo-panel"><div className="wbo-heading"><h2>海外仓协同</h2><span>{data.warehouses.length} 个平台仓库</span></div><div className="wbo-table-wrap"><table><thead><tr><th>仓库</th><th>订单量</th><th>等待备货</th><th>已经备货</th><th>配送中</th><th>等待签收</th><th>待取退货</th></tr></thead><tbody>{[...data.warehouses.map(w=>({id:value(w.raw.id),name:w.raw.name})),{id:"",name:"待关联仓库"}].map(w=>{const os=orders.filter(r=>value(r.raw.warehouseId)===w.id);return <tr key={w.id}><td><button onClick={()=>{setWarehouse(w.id||"unknown");onSection("orders")}}>{w.name}</button><small>{w.id}</small></td><td>{os.length}</td>{["awaiting_preparation","prepared","delivering","awaiting_receipt"].map(s=><td key={s}>{os.filter(r=>r.status===s).length}</td>)}<td>{reminders.filter(r=>value(r.warehouseId)===w.id).length}</td></tr>})}</tbody></table></div></section>
-    </>:<section className="wbo-panel">
+    </>:section==="monthly"?null:<section className="wbo-panel">
       <div className="wbo-heading"><div><h2>{section==="orders"?"每日订单明细":"退货与取件清单"}</h2><p>{section==="orders"?"平台状态自动更新；备货标记仅用于本地协同，不会向 WB 提交发货。":"买家退货、退回卖家按近90天独立回补，退货申请读取近14天；买家退货不代表实物已到可取件。仓库仅精确关联，未匹配时可手动指定。"}</p></div><button onClick={exportRows}><Download size={16}/>导出筛选结果</button></div>
       {section==="returns"&&<div className="wbo-source-summary">{["sales_return","item_return","claim"].map(source=><button key={source} className={returnSource===source?"selected":""} onClick={()=>{setReturnSource(returnSource===source?"":source);setStatus("")}}>{sourceLabel(source)} · {returns.filter(r=>r.raw._source===source).length} 条</button>)}<small>不同来源为不同业务记录，不直接相加为实物退货件数。</small></div>}
       <div className="wbo-tabs"><button className={!status?"selected":""} onClick={()=>setStatus("")}>全部 {section==="orders"?orders.length:returns.length}</button>{Object.entries(section==="orders"?stages:returnStages).map(([s,label])=><button className={status===s?"selected":""} key={s} onClick={()=>setStatus(s)}>{label} {(section==="orders"?orders:returns).filter(r=>r.status===s).length}</button>)}</div>
@@ -413,8 +549,9 @@ function WbOrderTrend({ currency, daily, spend, onDay }: {
           data: daily.map(([, day]) => day.missing ? null : day.amount), itemStyle: { color: "#2469ff" },
           tooltip: { valueFormatter: (value: unknown) => typeof value === "number" ? money(value, currency) : "—" },
           lineStyle: { width: 3 }, areaStyle: { opacity: 0.12 } },
+        ...([["订单量","total"],["取消","cancelled"],["退货 / 拒收","returned"]] as const).map(([name,field])=>({name,type:"line",yAxisIndex:2,data:daily.map(([,day])=>day[field])})),
         { name: "销量", type: "line", smooth: true, smoothMonotone: "x", yAxisIndex: 2,
-          data: daily.map(([, day]) => day.total - day.cancelled), itemStyle: { color: "#269d68" } },
+          data: daily.map(([, day]) => day.total - day.cancelled - day.returned), itemStyle: { color: "#269d68" } },
         { name: "广告花费", type: "line", smooth: true, smoothMonotone: "x", yAxisIndex: 1,
           data: spend, tooltip: { valueFormatter: (value: unknown) => typeof value === "number" ? money(value, currency) : "—" }, itemStyle: { color: "#e98925" } },
       ],
@@ -447,95 +584,4 @@ function WbOrderTrend({ currency, daily, spend, onDay }: {
         chart.current?.dispatchAction({ type: "showTip", seriesIndex: 0, dataIndex: selected.current });
       }
     }}/>;
-}
-
-function WbPeriodReport({ shopId, period, currency }: {
-  shopId: string;
-  period: "weekly" | "monthly";
-  currency: Currency;
-}) {
-  const [orders, setOrders] = useState<Row[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    api("list", { shopId }).then(snapshot => {
-      if (active) setOrders(snapshot.orders);
-    }).catch(reason => {
-      if (active) setError(String(reason));
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [shopId]);
-
-  const current = today();
-  const start = new Date(`${current}T12:00:00Z`);
-  const end = new Date(start);
-  const weekly = period === "weekly";
-  if (weekly) {
-    start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7 - offset * 7);
-    end.setTime(start.getTime());
-    end.setUTCDate(end.getUTCDate() + 6);
-  } else {
-    start.setUTCMonth(start.getUTCMonth() - offset, 1);
-    end.setTime(start.getTime());
-    end.setUTCMonth(end.getUTCMonth() + 1, 0);
-  }
-  const dateKey = (date: Date) => date.toISOString().slice(0, 10);
-  const from = dateKey(start);
-  const to = offset ? dateKey(end) : current;
-  const totals = { orders: 0, excluded: 0, sales: 0, missing: 0 };
-  const days = new Map<string, typeof totals>();
-  for (const row of orders) {
-    if (row.day < from || row.day > to) continue;
-    const day = days.get(row.day) ?? { orders: 0, excluded: 0, sales: 0, missing: 0 };
-    day.orders++;
-    totals.orders++;
-    if (row.status === "cancelled" || row.status === "returning") {
-      day.excluded++;
-      totals.excluded++;
-    } else {
-      const value = wbOrderAmount(row);
-      if (value > 0) {
-        day.sales += value;
-        totals.sales += value;
-      } else {
-        day.missing++;
-        totals.missing++;
-      }
-    }
-    days.set(row.day, day);
-  }
-  const formatSales = (row: typeof totals) => row.missing ? "—" :
-    money(currency === "CNY" ? row.sales / wbRubPerCny : row.sales, currency);
-
-  return <section className="wbo-panel">
-    <div className="wbo-heading">
-      <div><h2>{weekly ? "周度经营汇总" : "月度经营汇总"}</h2><span>{from} 至 {to}</span></div>
-      <div className="wbo-actions">
-        <button onClick={() => setOffset(value => value + 1)}>{weekly ? "上一周" : "上一月"}</button>
-        <button disabled={!offset} onClick={() => setOffset(value => value - 1)}>{weekly ? "下一周" : "下一月"}</button>
-        <button disabled={!offset} onClick={() => setOffset(0)}>{weekly ? "本周" : "本月"}</button>
-      </div>
-    </div>
-    <p className="wbo-muted">数据来自本机已同步订单。{currency === "CNY" ? "人民币金额按 ¥1 = ₽12.5 估算。" : ""}</p>
-    {error && <p className="wbo-error" role="alert">{error}</p>}
-    {loading ? <p role="status">正在读取已同步订单…</p> : !error && <>
-      <WbDashboardMetrics metrics={[
-        ["订单量", totals.orders], ["有效订单", totals.orders - totals.excluded],
-        ["取消 / 拒收", totals.excluded], ["销售额", days.size ? formatSales(totals) : "—"],
-      ]}/>
-      {days.size ? <div className="wbo-table-wrap"><table>
-        <thead><tr><th>日期</th><th>订单量</th><th>有效订单</th><th>取消 / 拒收</th><th>销售额</th></tr></thead>
-        <tbody>{[...days.keys()].sort().reverse().map(day => {
-          const row = days.get(day)!;
-          return <tr key={day}><td>{day}</td><td>{row.orders}</td><td>{row.orders - row.excluded}</td>
-            <td>{row.excluded}</td><td>{formatSales(row)}</td></tr>;
-        })}</tbody>
-      </table></div> : <p>该期间暂无已同步订单。</p>}
-    </>}
-  </section>;
 }

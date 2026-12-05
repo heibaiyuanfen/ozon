@@ -974,6 +974,8 @@ fn weekly_api_report(c: &Connection, shop: &str, payload: &Value) -> Result<Valu
         }
     }
 
+    if payload["cacheOnly"] == true { return Ok(Value::Null); }
+
     let (_, token) = wb_shop_center::active_token(c, shop)?;
     let mut cursor = 0;
     let mut records = Vec::new();

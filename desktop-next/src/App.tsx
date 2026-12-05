@@ -344,7 +344,7 @@ function Sidebar({
                 ["promotions", "促销活动", BadgePercent],
                 ["products", "商品中心", Box],
                 ["weekly", "经营周报", CalendarDays],
-                ["monthly", "经营月报", BarChart3],
+                ["monthly", "月报利润", BarChart3],
                 ["inventory", "库存管理", PackageSearch],
                 ["ad_optimization", "广告优化与评估", Megaphone],
               ] as Array<

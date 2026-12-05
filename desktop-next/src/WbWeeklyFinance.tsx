@@ -1,5 +1,6 @@
+import { wbDateBatches } from "./wbProfit";
 import { readWbData, wbProductCostKey, wbWarehouseCostKey, type WbProductCost, type WbWarehouseCost } from "./wbProductCosts";
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 type Row = Record<string, unknown>;
@@ -28,8 +29,8 @@ const summaryFields: [string,string][] = [
 const call = <T,>(shopId:string,action:string,payload:object={}) =>
   invoke<T>("wb_operations",{action,payload:{shopId,...payload}});
 
-export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
-  shopId:string;adCurrency:"CNY"|"RUB";from:string;to:string;headers:string[];rows:string[][];
+export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}:{
+  shopId:string;adCurrency:"CNY"|"RUB";from:string;to:string;headers:string[];rows:string[][];monthly?:{complete:boolean};
 }) {
   const [summary,setSummary]=useState<Summary>();
   const [loadingSummary,setLoadingSummary]=useState(true);
@@ -51,6 +52,7 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
   const [pending,setPending]=useState("");
   const [errors,setErrors]=useState<Record<string,string>>({});
   const key=`wb-report-cost-v1:${shopId}:${from}`;
+  const periodLabel=monthly?"本月":"同周";
   const productCosts=readWbData<WbProductCost>(wbProductCostKey(shopId));
   const warehouseKey=wbWarehouseCostKey(shopId);
   const [warehouseCosts,setWarehouseCosts]=useState(()=>readWbData<WbWarehouseCost>(warehouseKey));
@@ -61,14 +63,20 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
     setErrors(previous=>({...previous,[kind]:""}));
     try {
       if (kind==="summary") setSummary(await call<Summary>(shopId,"weekly_report_summary",{from,refresh:true}));
-      else setAds(await call(shopId,sync ? "ads_sync" : "ads_list",{from,to}));
+      else {
+        if (sync) {
+          const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+          for (const range of wbDateBatches(from,to < today ? to : today)) await call(shopId,"ads_sync",range);
+        }
+        setAds(await call(shopId,"ads_list"));
+      }
     } catch (error) {
       setErrors(previous=>({...previous,[kind]:String(error)}));
     } finally {setPending("");}
   }
   useEffect(()=>{
     let active=true;
-    call<Summary>(shopId,"weekly_report_summary",{from}).then(data=>{if(active)setSummary(data);})
+    if (!monthly) call<Summary>(shopId,"weekly_report_summary",{from}).then(data=>{if(active)setSummary(data);})
       .catch(error=>{if(active)setErrors(old=>({...old,summary:String(error)}));})
       .finally(()=>{if(active)setLoadingSummary(false);});
     call<typeof ads>(shopId,"ads_list").then(data=>{if(active)setAds(data);})
@@ -125,11 +133,15 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
   },[headers,rows,snapshot]);
 
   const weekAds=ads.filter(row=>row.day>=from&&row.day<=to);
-  const adSpend=new Set(weekAds.map(row=>row.day)).size===7?weekAds.reduce((sum,row)=>sum+row.spend,0):null;
+  const periodDays=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;
+  const adSpend=new Set(weekAds.map(row=>row.day)).size===periodDays?weekAds.reduce((sum,row)=>sum+row.spend,0):null;
   const currencies=[...new Set(summaries.map(row=>normalizeCurrency(row.currency)))];
-  const currency=currencies.length===1?currencies[0]:"";
-  const payout=summaries.length && currency && summaries.every(row=>numeric(row.bankPaymentSum)!==null)
-    ? summaries.reduce((sum,row)=>sum+Number(row.bankPaymentSum),0):null;
+  const detailCurrencies=[...new Set(products.map(row=>row.currency))];
+  const currency=monthly ? (detailCurrencies.length===1?detailCurrencies[0]:"") : currencies.length===1?currencies[0]:"";
+  const payout=monthly ? (monthly.complete && products.length && currency && products.every(row=>!row.incomplete)
+    ? products.reduce((total,row)=>total+row.pay-row.delivery,0):null)
+    : summaries.length && currency && summaries.every(row=>numeric(row.bankPaymentSum)!==null)
+      ? summaries.reduce((sum,row)=>sum+Number(row.bankPaymentSum),0):null;
   function expenseLines(row:Product) {
     const rule=row.knownWarehouse ? warehouseCosts[row.warehouseKey] : undefined;
     const product=productCosts[row.sku];
@@ -181,21 +193,27 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
   const sales=summaries.length && currency && summaries.every(row=>numeric(row.retailAmountSum)!==null)
     ? summaries.reduce((sum,row)=>sum+Number(row.retailAmountSum),0):null;
   const profit=payout!==null&&linkedCost!==null?payout-linkedCost:null;
-  const deducted=numeric(included);
+  const deducted=monthly ? 0 : numeric(included);
   const net=profit!==null && currency===adCurrency && adSpend!==null && deducted!==null && deducted>=0 && deducted<=adSpend
     ? profit-(adSpend-deducted):null;
 
   const ratio=(value:number|null,base:number|null)=>value!==null && base!==null && base>0
     ? new Intl.NumberFormat("zh-CN",{style:"percent",maximumFractionDigits:2}).format(value/base):"待确认";
 
+  useEffect(()=>{
+    const refresh=()=>setWarehouseCosts(readWbData<WbWarehouseCost>(warehouseKey));
+    window.addEventListener("wb-warehouse-cost-change",refresh);
+    return ()=>window.removeEventListener("wb-warehouse-cost-change",refresh);
+  },[warehouseKey]);
+
   function setWarehouseRule(id:string, rule:WbWarehouseCost) {
     const next={...warehouseCosts,[id]:rule};
-    try {localStorage.setItem(warehouseKey,JSON.stringify(next));setWarehouseCosts(next);}
+    try {localStorage.setItem(warehouseKey,JSON.stringify(next));setWarehouseCosts(next);window.dispatchEvent(new Event("wb-warehouse-cost-change"));}
     catch {setErrors(old=>({...old,local:"仓库规则无法保存"}));}
   }
 
   return <div className="wb-finance-report">
-    <section className="wbo-panel">
+    {!monthly && <section className="wbo-panel">
       <div className="wbo-heading"><h2>WB 官方汇总核对</h2><button disabled={loadingSummary || !!pending} onClick={()=>void refresh("summary")}>{pending==="summary" ? "正在更新…" : "更新官方汇总"}</button></div>
       {loadingSummary ? <p role="status">正在读取官方汇总…</p> : !summaries.length && <p>暂无已读取的官方汇总。</p>}
       {summary && summaries.length>0 && <p className="wbo-muted">上次成功读取 {new Date(summary.updatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（中国时间）</p>}
@@ -210,22 +228,22 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
             <td>{summaryFields.find(([,field])=>field===change.field)?.[0] ?? change.field}</td><td>{change.previous}</td><td>{change.next}</td></tr>)}</tbody>
         </table></div> : <p>与上次读取相比，官方汇总无变动。</p>}
       </div>}
-    </section>
+    </section>}
     <section className="wbo-panel">
-      <div className="wbo-heading"><h2>同周广告与利润</h2><button disabled={!!pending} onClick={()=>void refresh("ads",true)}>同步同周广告</button></div>
+      <div className="wbo-heading"><h2>{periodLabel}广告与利润</h2><button disabled={!!pending} onClick={()=>void refresh("ads",true)}>同步{periodLabel}广告</button></div>
       <dl className="wb-finance-kpis">
-        <div><dt>官方应付总额</dt><dd>{format(payout,currency)}</dd></div>
+        <div><dt>{monthly?"商品应付减财报物流费":"官方应付总额"}</dt><dd>{format(payout,currency)}</dd></div>
         <div><dt>扣联动成本后利润</dt><dd>{format(profit,currency)}</dd></div>
-        <div><dt>整体广告费 · {weekAds.length}/7 天</dt><dd>{format(adSpend,adCurrency)}</dd></div>
+        <div><dt>整体广告费 · {weekAds.length}/{periodDays} 天</dt><dd>{format(adSpend,adCurrency)}</dd></div>
         <div><dt>扣广告后净利润</dt><dd>{format(net,currency)}</dd></div>
       </dl>
-      <label>已计入 WB 扣款的同周广告费（确认后填写，未扣填 0） <input type="number" min="0" step="0.01" value={included} onChange={event=>{
+      {!monthly && <label>已计入 WB 扣款的同周广告费（确认后填写，未扣填 0） <input type="number" min="0" step="0.01" value={included} onChange={event=>{
         const value=event.target.value;
         try {localStorage.setItem(key+":ad",value);setIncluded(value);} catch {setErrors(old=>({...old,local:"广告扣款金额无法保存"}));}
-      }}/></label>
-      <p className="wbo-muted">净利润 = 官方应付总额 − 联动成本 − 尚未计入 WB 扣款的广告费。广告按店铺币种显示，和官方报告币种不一致时净利润待确认。</p>
+      }}/></label>}
+      <p className="wbo-muted">{monthly ? "月度签收利润沿用周报商品利润口径，按商品应付减财报物流费、联动成本和月内广告费计算。未分摊的平台费用不计入，月度结果不是官方打款金额。" : "净利润 = 官方应付总额 − 联动成本 − 尚未计入 WB 扣款的广告费。广告按店铺币种显示，和官方报告币种不一致时净利润待确认。"}</p>
     </section>
-    <section className="wbo-panel">
+    {!monthly && <><section className="wbo-panel">
       <div className="wbo-heading"><h2>实际投入与回报</h2></div>
       <dl className="wb-finance-kpis">
         <div><dt>总实际投入</dt><dd>{format(invested,currency)}</dd></div>
@@ -256,7 +274,7 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows}:{
       </dl>
       <p>渠道毛利润 = 商品应付金额 − 财报物流费 − 联动成本。广告费按同周结算销售订单比例分摊，优先按订单号去重，缺少订单号时使用 SRID 或 RID。两渠道订单重叠或归属不完整时，广告分摊待确认。</p>
       <p>渠道净利润 = 渠道毛利润 − 分摊广告费。整周净利润另以官方应付总额为准，差额用于核对未归到渠道的扣款、补款及广告扣款。</p>
-    </section>
+    </section></>}
     {Object.entries(errors).filter(([,message])=>message).map(([kind,message])=><p key={kind} role="alert" className="wbo-error">{message}</p>)}
     <section className="wbo-panel">
       <div className="wbo-heading"><h2>商品 × 发货仓</h2><span>{products.length} 组</span></div>

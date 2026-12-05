@@ -483,6 +483,21 @@ Section Install
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
 
+  !ifdef ERP_PRIVATE_SNAPSHOT
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "/oname=erp-workspace.zip" "${ERP_PRIVATE_SNAPSHOT}"
+    File "/oname=apply-workspace.ps1" "${ERP_RESTORE_SCRIPT}"
+    ClearErrors
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\apply-workspace.ps1" -Archive "$PLUGINSDIR\erp-workspace.zip" -InstallDir "$INSTDIR" -AppLocal "$LOCALAPPDATA\${BUNDLEID}"' $0
+    ${If} ${Errors}
+    ${OrIf} $0 != 0
+      MessageBox MB_ICONSTOP "Workspace replacement failed. Close Ozon ERP and retry."
+      Abort
+    ${EndIf}
+    SetOutPath "$INSTDIR"
+  !endif
+
   ; Create file associations
   {{#each file_associations as |association| ~}}
     {{#each association.ext as |ext| ~}}
