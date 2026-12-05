@@ -187,6 +187,14 @@ fn row(offer: &str) -> Change {
     }
 }
 
+fn stock_change(offer: &str, warehouse: &StockWarehouse, quantity: i64) -> Change {
+    let mut change = row(offer);
+    change.warehouse = Some(warehouse.id);
+    change.warehouse_name = warehouse.name.clone();
+    change.after = Some(quantity as f64);
+    change
+}
+
 fn skip(mut change: Change, message: &str) -> Change {
     change.status = "skipped".into();
     change.message = message.into();
@@ -272,6 +280,15 @@ fn preview(c: &Connection, input: Input, shop_name: String) -> Result<Plan, Stri
             }
         }
         if let (Some(quantity), Some(warehouse)) = (input.stock, &warehouse) {
+            if quantity == 0 {
+                // A zero write is safe even when the stock-read endpoint omits the offer.
+                rows.extend(
+                    eligible
+                        .iter()
+                        .map(|offer| stock_change(offer, warehouse, 0)),
+                );
+                continue;
+            }
             let by_offer: BTreeMap<_, _> = eligible
                 .iter()
                 .map(|offer| (offer, sku_ids(details[offer])))
@@ -296,10 +313,7 @@ fn preview(c: &Connection, input: Input, shop_name: String) -> Result<Plan, Stri
             }
             for (offer, skus) in by_offer {
                 let mut entries = skus.iter().filter_map(|sku| stock.get(sku)).flatten();
-                let mut change = row(offer);
-                change.warehouse = Some(warehouse.id);
-                change.warehouse_name = warehouse.name.clone();
-                change.after = Some(quantity as f64);
+                let mut change = stock_change(offer, warehouse, quantity);
                 let Some(entry) = entries.next() else {
                     rows.push(skip(change, "所选仓库没有该商品的库存记录"));
                     continue;
@@ -595,5 +609,19 @@ mod tests {
         }
         assert!(writable_warehouse(&json!({"id":7,"kind":"ogl","status":"disabled"})).is_none());
         assert!(writable_warehouse(&json!({"id":7,"kind":"fbp","status":"created"})).is_none());
+    }
+
+    #[test]
+    fn zero_stock_write_is_bound_to_offer_and_warehouse_without_a_previous_quantity() {
+        let warehouse = StockWarehouse {
+            id: 1020005034968830,
+            name: "ozon".into(),
+        };
+        let change = stock_change("ob-3281244431", &warehouse, 0);
+        assert_eq!(change.offer, "ob-3281244431");
+        assert_eq!(change.warehouse, Some(warehouse.id));
+        assert_eq!(change.before, None);
+        assert_eq!(change.after, Some(0.0));
+        assert_eq!(change.status, "pending");
     }
 }
