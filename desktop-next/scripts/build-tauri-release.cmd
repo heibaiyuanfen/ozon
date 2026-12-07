@@ -14,7 +14,13 @@ set "PATH=%NODE_BIN%;%PNPM_BIN%;%USERPROFILE%\.cargo\bin;%PATH%"
 cd /d "%~dp0.."
 set "VITE_OZON_PUBLIC="
 if /I "%~1"=="--installer" goto installer
+if /I "%~1"=="--public-launcher" goto public_launcher
 "%NODE_BIN%\node.exe" "node_modules\@tauri-apps\cli\tauri.js" build --no-bundle
+exit /b %errorlevel%
+
+:public_launcher
+set "VITE_OZON_PUBLIC=1"
+"%NODE_BIN%\node.exe" "node_modules\@tauri-apps\cli\tauri.js" build --no-bundle --features public-distribution
 exit /b %errorlevel%
 
 :installer

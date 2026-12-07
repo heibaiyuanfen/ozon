@@ -973,8 +973,9 @@ export async function validateListingJob(
 }
 export async function refreshProductPrice(
   sku: string,
+  expectedShopId?: string,
 ): Promise<import("./types").ProductPrice> {
-  return invoke("refresh_product_price", { sku });
+  return invoke("refresh_product_price", { sku, expectedShopId: expectedShopId ?? null });
 }
 export async function priceIntelligence(): Promise<import("./types").PriceIntelligenceData> {
     return invoke("price_intelligence");

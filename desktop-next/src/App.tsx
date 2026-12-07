@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { AdBudgetAnalysis, budgetAnalysis, budgetDefaults, type BudgetInputs } from "./AdBudgetAnalysis";
 import { OzonBidObservations } from "./OzonBidObservations";
 import {
   lazy,
@@ -587,26 +588,44 @@ type OverviewScopeDay = DashboardData["trend"][number] & {
   returns: number | null; cancellations: number | null; hasSales: boolean; hasAds: boolean;
 };
 
-function ScopedOverviewMetrics({ rows, currency }: { rows: OverviewScopeDay[]; currency: string }) {
+function summarizeOverview(rows: OverviewScopeDay[]) {
   const total = (metric: "units" | "revenue" | "adSpend" | "adRevenue" | "adOrders" | "clicks" | "impressions" | "returns" | "cancellations") =>
     rows.reduce((sum, row) => sum + (row[metric] ?? 0), 0);
   const hasSales = rows.some((row) => row.hasSales);
   const hasAds = rows.some((row) => row.hasAds);
   const revenue = total("revenue"), units = total("units"), spend = total("adSpend"), adRevenue = total("adRevenue");
-  const ratio = (ready: boolean, numerator: number, denominator: number) => pct(ready && denominator > 0 ? numerator / denominator * 100 : null);
+  const ratio = (ready: boolean, numerator: number, denominator: number) =>
+    ready && denominator > 0 ? numerator / denominator * 100 : null;
+  const optional = (metric: "returns" | "cancellations") => rows.some(row => row[metric] != null) ? total(metric) : null;
+  return {
+    revenue: hasSales ? revenue : null, units: hasSales ? units : null,
+    averageSellingPrice: hasSales && units > 0 ? revenue / units : null,
+    adSpend: hasAds ? spend : null, adRevenue: hasAds ? adRevenue : null,
+    adOrders: hasAds ? total("adOrders") : null,
+    acosPercent: ratio(hasAds, spend, adRevenue),
+    tacosPercent: ratio(hasAds && hasSales, spend, revenue),
+    ctrPercent: ratio(hasAds, total("clicks"), total("impressions")),
+    cvrPercent: ratio(hasAds, total("adOrders"), total("clicks")),
+    returns: optional("returns"), cancellations: optional("cancellations"),
+  };
+}
+
+function ScopedOverviewMetrics({ rows, currency }: { rows: OverviewScopeDay[]; currency: string }) {
+  const metrics = summarizeOverview(rows);
+  const amount = (value: number | null) => value == null ? "—" : money(value, currency);
   return <div className="metric-strip">
-    <Stat tone="blue" label="销售额" value={hasSales ? money(revenue, currency) : "—"} note="所选范围" />
-    <Stat tone="green" label="销量" value={hasSales ? String(units) : "—"} note="下单件数" />
-    <Stat tone="blue" label="平均售价" value={hasSales && units > 0 ? money(revenue / units, currency) : "—"} note="销售额 ÷ 销量" />
-    <Stat tone="orange" label="广告花费" value={hasAds ? money(spend, currency) : "—"} note="商品级归因" />
-    <Stat tone="purple" label="广告销售额" value={hasAds ? money(adRevenue, currency) : "—"} note="商品级归因" />
-    <Stat tone="purple" label="广告订单量" value={hasAds ? String(total("adOrders")) : "—"} note="商品级归因" />
-    <Stat tone="purple" label="ACOS" value={ratio(hasAds, spend, adRevenue)} note="广告花费 ÷ 广告销售额" />
-    <Stat tone="purple" label="TACOS" value={ratio(hasAds && hasSales, spend, revenue)} note="广告花费 ÷ 销售额" />
-    <Stat tone="purple" label="CTR" value={ratio(hasAds, total("clicks"), total("impressions"))} note="点击 ÷ 曝光" />
-    <Stat tone="purple" label="CVR" value={ratio(hasAds, total("adOrders"), total("clicks"))} note="广告订单 ÷ 点击" />
-    <Stat tone="green" label="退货件数" value={rows.some((row) => row.returns != null) ? String(total("returns")) : "—"} note="SKU 事件 / 销售统计" />
-    <Stat tone="green" label="取消件数" value={rows.some((row) => row.cancellations != null) ? String(total("cancellations")) : "—"} note="SKU 事件 / 销售统计" />
+    <Stat tone="blue" label="销售额" value={amount(metrics.revenue)} note="所选范围" />
+    <Stat tone="green" label="销量" value={String(metrics.units ?? "—")} note="下单件数" />
+    <Stat tone="blue" label="平均售价" value={amount(metrics.averageSellingPrice)} note="销售额 ÷ 销量" />
+    <Stat tone="orange" label="广告花费" value={amount(metrics.adSpend)} note="商品级归因" />
+    <Stat tone="purple" label="广告销售额" value={amount(metrics.adRevenue)} note="商品级归因" />
+    <Stat tone="purple" label="广告订单量" value={String(metrics.adOrders ?? "—")} note="商品级归因" />
+    <Stat tone="purple" label="ACOS" value={pct(metrics.acosPercent)} note="广告花费 ÷ 广告销售额" />
+    <Stat tone="purple" label="TACOS" value={pct(metrics.tacosPercent)} note="广告花费 ÷ 销售额" />
+    <Stat tone="purple" label="CTR" value={pct(metrics.ctrPercent)} note="点击 ÷ 曝光" />
+    <Stat tone="purple" label="CVR" value={pct(metrics.cvrPercent)} note="广告订单 ÷ 点击" />
+    <Stat tone="green" label="退货件数" value={String(metrics.returns ?? "—")} note="SKU 事件 / 销售统计" />
+    <Stat tone="green" label="取消件数" value={String(metrics.cancellations ?? "—")} note="SKU 事件 / 销售统计" />
   </div>;
 }
 
@@ -1664,12 +1683,12 @@ function ScopedOverviewReport({report,currency}: {report?: {rows?: OverviewScope
 }
 
 
-function CampaignSkuOverview({data, currency}: {data: CampaignMonitorData; currency: string}) {
+function useCampaignSkuOverview(data: CampaignMonitorData | null, shopId: string, campaignId: string) {
   const [selection, setSelection] = useState("");
-  const product = data.products.find(row => row.sku === selection) ?? data.products[0];
+  const product = data?.products.find(row => row.sku === selection) ?? data?.products[0];
   const sku = product?.sku;
-  const {productFrom: from, productTo: to} = data;
-  const key = JSON.stringify([sku, from, to]);
+  const {productFrom: from, productTo: to} = data ?? {};
+  const key = JSON.stringify([shopId, campaignId, sku, from, to]);
   const [report, setReport] = useState<{key: string; rows?: OverviewScopeDay[]; error?: string}>();
 
   useEffect(() => {
@@ -1685,7 +1704,17 @@ function CampaignSkuOverview({data, currency}: {data: CampaignMonitorData; curre
     return () => { active = false; };
   }, [sku, from, to, key]);
 
+  return {product, setSelection, report: report?.key === key ? report : undefined};
+}
+
+function CampaignSkuOverview({data, currency, overview, analysis, onChange, onReset}: {
+  data: CampaignMonitorData; currency: string; overview: ReturnType<typeof useCampaignSkuOverview>;
+  analysis: ReturnType<typeof budgetAnalysis>; onChange: (inputs: BudgetInputs) => void; onReset: () => void;
+}) {
+  const {product, setSelection, report} = overview;
+  const {productFrom: from, productTo: to} = data;
   if (!product || !from || !to) return null;
+  const sku = product.sku;
   return <section className="ozon-campaign-products trend-card">
     <div className="section-heading">
       <div><h3>单品经营总览 · {product.offerId || product.sku}</h3>
@@ -1694,7 +1723,8 @@ function CampaignSkuOverview({data, currency}: {data: CampaignMonitorData; curre
         {data.products.map(row=><option key={row.sku} value={row.sku}>{row.offerId ? row.offerId+" · " : ""}{row.sku}</option>)}
       </select>
     </div>
-    <ScopedOverviewReport report={report?.key === key ? report : undefined} currency={currency}/>
+    <ScopedOverviewReport report={report} currency={currency}/>
+    <AdBudgetAnalysis analysis={analysis} onChange={onChange} onReset={onReset} />
   </section>;
 }
 
@@ -1712,6 +1742,14 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
   const [exportResult, setExportResult] = useState("");
   const [cacheMessage, setCacheMessage] = useState("");
   const [syncingProducts, setSyncingProducts] = useState(false);
+  const overview = useCampaignSkuOverview(data, shopId, campaignId);
+  const [budgetOverrides, setBudgetOverrides] = useState<Record<string, BudgetInputs>>({});
+  const budgetKey = JSON.stringify([shopId, campaignId, overview.product?.sku, data?.productFrom, data?.productTo]);
+  const defaults = budgetDefaults(data?.budgetKnown ? data.budget : null, overview.product ?? {});
+  const inputs = budgetOverrides[budgetKey] ?? defaults;
+  const analysis = useMemo(() => budgetAnalysis(inputs), [
+    inputs.weeklyBudget, inputs.cpc, inputs.cvrPercent, inputs.orderValue, inputs.targetAcosPercent,
+  ]);
   const loadVersion = useRef(0);
   const load = async () => {
     const version = ++loadVersion.current;
@@ -1767,13 +1805,24 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
   }), { spend: 0, revenue: 0, orders: 0, clicks: 0, impressions: 0 });
   const rates = campaignRates(total);
   const exportJson = async () => {
-    if (!data || exporting) return;
+    if (!data || exporting || (overview.product && !overview.report)) return;
     const range = { from: data.productFrom, to: data.productTo };
     const payload = {
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),
       campaign: { id: data.id, name: data.name, state: data.state, currency,
         weeklyBudget: data.budgetKnown ? data.budget : null },
+      skuOverview: overview.product ? {
+        ...range,
+        sku: overview.product.sku,
+        offerId: overview.product.offerId ?? null,
+        currency,
+        source: "单品经营总览。销售与广告数据按 SKU 汇总，广告花费包含该 SKU 的全部活动。",
+        totals: overview.report?.rows ? summarizeOverview(overview.report.rows) : null,
+        daily: overview.report?.rows?.map(row => ({ ...row, ...summarizeOverview([row]) })) ?? null,
+        error: overview.report?.error ?? null,
+        budgetAnalysis: analysis,
+      } : null,
       metricDefinitions: campaignRateDefinitions,
       rateConvention: "百分数，例如 2.5 表示 2.5%。缺少数据或分母为 0 时使用 null。汇总比率由汇总后的分子与分母计算。",
       campaignPerformance: {
@@ -1819,13 +1868,20 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
       <button className="monitor-close" onClick={close}>×</button>
       <header className="monitor-heading">
         <div><h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p></div>
-        <button type="button" className="monitor-export" disabled={!data || exporting} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
+        <button type="button" className="monitor-export" disabled={!data || exporting || Boolean(overview.product && !overview.report)} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
         <button type="button" className="monitor-export" disabled={syncingProducts || busy} onClick={() => void syncProducts()}>{syncingProducts?"同步中…":"同步活动商品"}</button>
         {cacheMessage && <p className="monitor-export-result" role="status">{cacheMessage}</p>}
         {exportResult && <p className="monitor-export-result" role="status">{exportResult}</p>}
       </header>
       <CampaignProductPreview data={data} />
-      {data && <CampaignSkuOverview key={shopId+":"+campaignId} data={data} currency={currency}/>}
+      {data && <CampaignSkuOverview data={data} currency={currency} overview={overview} analysis={analysis}
+        onChange={next => setBudgetOverrides(previous => ({...previous, [budgetKey]: next}))}
+        onReset={() => setBudgetOverrides(previous => {
+          const next = {...previous};
+          delete next[budgetKey];
+          return next;
+        })}/>}
+
       <OzonBidObservations products={data?.products} key={shopId+":"+campaignId} shopId={shopId} campaignId={campaignId} cpcDay={data?.cpcDay} skuCpc={data?.skuCpc} />
       <div className="monitor-kpis">
         <div><span>当前周预算</span><strong>{data ? (data.budgetKnown ? money(data.budget, currency) : "—") : "读取中"}</strong><small>{data?.budgetSource || "正在读取本地缓存"}</small></div>

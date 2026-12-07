@@ -605,8 +605,13 @@ pub(crate) fn refresh_price(c: &Connection, sku: &str) -> Result<ProductPrice, S
 }
 
 #[tauri::command]
-pub async fn refresh_product_price(sku: String, state: State<'_, AppState>) -> Result<ProductPrice, String> {
+pub async fn refresh_product_price(sku: String, expected_shop_id: Option<String>, state: State<'_, AppState>) -> Result<ProductPrice, String> {
     let snapshot = state.inner().clone();
+    if let Some(expected) = expected_shop_id {
+        if *snapshot.active_shop_id.lock().map_err(|_| "店铺状态锁异常")? != expected {
+            return Err("当前店铺已切换，读取价格已停止".into());
+        }
+    }
     tauri::async_runtime::spawn_blocking(move || refresh_product_price_blocking(sku, &snapshot))
         .await.map_err(|e| format!("价格读取任务异常：{e}"))?
 }

@@ -4057,6 +4057,7 @@ export function SupplyPage() {
     [existingDraftId, setExistingDraftId] = useState(""),
     [draftStatuses, setDraftStatuses] = useState<SupplyDraftStatus[]>([]),
     [draftSlots, setDraftSlots] = useState<Record<number, SupplyTimeslot[]>>({}),
+    [clusterComparison, setClusterComparison] = useState<Record<string, { earliest?: string; draftId?: number; message: string }>>({}),
     [draftSlotMessages, setDraftSlotMessages] = useState<Record<number, string>>({}),
     [monitorEnabled, setMonitorEnabled] = useState(false),
     [monitorMinutes, setMonitorMinutes] = useState<30 | 60>(30),
@@ -4275,6 +4276,61 @@ export function SupplyPage() {
     }
     catch (e) { setError(String(e)); setDraftSlotMessages((old) => ({ ...old, [draft.draftId]: `查询失败：${String(e)}` })); }
     finally { setBusy(false); }
+  };
+  const comparisonKey = (draftId: number, scenario: string) =>
+    JSON.stringify([draftId, selectedDropoffId, from, to, scenario]);
+  const compareClusterSlots = async (draft: SupplyDraftStatus, scenarios: string[]) => {
+    if (!selectedDropoffId || !from || !to || from > to) return;
+    const groups = new Map<string, Map<string, number>>();
+    for (const row of draft.productChecks) {
+      if (!row.clusterId || !row.sku || !row.plannedQuantity || row.plannedQuantity <= 0) continue;
+      const items = groups.get(row.clusterId) ?? new Map<string, number>();
+      items.set(row.sku, (items.get(row.sku) ?? 0) + row.plannedQuantity);
+      groups.set(row.clusterId, items);
+    }
+    if (groups.size !== draft.clusterCount || draft.planSource !== "创建草稿时的提交快照") {
+      setError("对比需要完整的原始配货快照，请从当前配货篮重新创建越库草稿后查询。");
+      return;
+    }
+    const pending = scenarios.filter(scenario => !clusterComparison[comparisonKey(draft.draftId, scenario)]?.draftId);
+    if (pending.length && !window.confirm(`将在当前选择的越库发货点创建 ${pending.length} 个 Ozon 对比草稿。只查询时段，不提交预约。是否继续？`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      for (const scenario of scenarios) {
+        const key = comparisonKey(draft.draftId, scenario);
+        let draftId = clusterComparison[key]?.draftId;
+        const record = (message: string, earliest?: string) =>
+          setClusterComparison(old => ({...old,[key]:{draftId,message,earliest}}));
+        record("查询中…");
+        try {
+          if (!draftId) {
+            const selection = [...groups].filter(([id]) => scenario === "all" || (scenario.startsWith("-") ? id !== scenario.slice(1) : id === scenario));
+            const [created] = await createSupplyWorkflowDrafts("CROSSDOCK", selection.map(([macrolocalClusterId, items]) => ({
+              macrolocalClusterId, items: [...items].map(([sku,quantity])=>({sku,quantity})),
+            })), selectedDropoffId, selectedDropoff?.warehouseType ?? null, "确认创建草稿");
+            if (!created?.draftId) throw new Error("平台未返回草稿 ID");
+            draftId = created.draftId;
+          }
+          record("等待平台校验…");
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const [status] = await supplyWorkflowDraftStatus([draftId], []);
+            if (status?.status === "FAILED") throw new Error(status.message || status.errorReasons.join("、") || "平台校验失败");
+            const destinations = status ? draftWarehouseSelections(status) : [];
+            if (status?.clusterCount && destinations.length === status.clusterCount) {
+              const slots = await supplyWorkflowDraftTimeslots(draftId, "MULTI_CLUSTER", destinations, from, to);
+              const earliest = slots.map(slot=>slot.from).filter(Boolean).sort()[0];
+              record(earliest ? "已查询" : "所选日期内无可约时段", earliest);
+              break;
+            }
+            if (attempt === 4) record("路线尚未就绪，稍后可再次查询此草稿");
+            else await new Promise(resolve=>setTimeout(resolve, 1500));
+          }
+        } catch (error) {
+          record(String(error));
+        }
+      }
+    } finally {setBusy(false);}
   };
   const finalizeDraft = async (draft: SupplyDraftStatus, slot: SupplyTimeslot) => {
     const destinations = draftWarehouseSelections(draft); if (!destinations.length) return;
@@ -4532,6 +4588,40 @@ export function SupplyPage() {
             <div className="supply-product-check-table"><table><thead><tr><th>商品 / SKU</th><th>集群</th><th>计划数量</th><th>确认可送</th><th>缺口</th><th>结果</th><th>原因</th></tr></thead><tbody>{(draft.productChecks ?? []).map((r, index) => <tr key={`${r.clusterId}-${r.sku}-${index}`} className={r.status === "全部可配送" ? "" : "warning-row"}><td><b>{r.offerId || r.sku || "商品计划缺失"}</b><small>{r.productName}{r.sku ? ` · SKU ${r.sku}` : ""}</small></td><td>{ozonClusterZh(r.clusterName || `集群 ${r.clusterId}`)}<small>ID {r.clusterId}</small></td><td>{r.plannedQuantity ?? "—"}</td><td>{r.acceptedQuantity ?? "—"}</td><td>{r.shortageQuantity ?? "—"}</td><td>{r.status}</td><td>{r.reason || "平台校验通过"}</td></tr>)}</tbody></table></div>
           </div>
           {draft.destinations.map((destination) => <p key={`${destination.macrolocalClusterId}-${destination.storageWarehouseId}`}><MapPin size={13}/><span>{destination.name || (destination.storageWarehouseId === 0 ? "统一发运（Ozon 自动分配）" : `平台分配仓 ${destination.storageWarehouseId}`)}<small>{destination.address ? `${destination.address} · ` : ""}{destination.storageWarehouseId === 0 ? "无需指定内部目的仓" : "Ozon 内部转运"} · 集群 {ozonClusterIdsLabel(destination.macrolocalClusterId, draftClusterNames)}</small></span></p>)}
+          {workflowMode === "CROSSDOCK" && draft.clusterCount > 1 && <div className="supply-product-checks">
+            <b>越库集群时段对比</b>
+            <small>按当前选择的发货点、查询日期与原配货快照比较。移除单个集群后仍无提前时，可能有其他集群同时限制时段。</small>
+            {(() => {
+              const ids = [...new Set(draft.productChecks.map(row=>row.clusterId).filter(Boolean))];
+              const result = (scenario: string) => clusterComparison[comparisonKey(draft.draftId, scenario)];
+              const baseline = result("all");
+              const cell = (scenario: string) => {
+                const entry = result(scenario);
+                return entry ? <>{entry.earliest ?? entry.message}{entry.draftId && <small>草稿 {entry.draftId}</small>}</> : "未查询";
+              };
+              const disabled = busy || !selectedDropoffId || !from || !to || from>to || ids.length !== draft.clusterCount || draft.planSource !== "创建草稿时的提交快照";
+              return <>
+                {!selectedDropoffId && <small>请先选择越库发货点。</small>}
+                {draft.planSource !== "创建草稿时的提交快照" && <small>此草稿缺少提交快照，请用当前配货篮重新创建。</small>}
+                <div className="campaign-batch-actions">
+                  <button disabled={disabled} onClick={()=>void compareClusterSlots(draft,["all",...ids])}>查询各集群最早时段</button>
+                  <button disabled={disabled} onClick={()=>void compareClusterSlots(draft,["all",...ids.map(id=>"-"+id)])}>逐一对比移除集群</button>
+                </div>
+                <small>全部集群最早时段　{cell("all")} · {from} 至 {to}</small>
+                <div className="supply-product-check-table"><table><thead><tr><th>集群</th><th>仅该集群最早可约</th><th>移除后最早可约</th><th>预约影响</th><th>操作</th></tr></thead><tbody>
+                  {ids.map(id=>{
+                    const removed = result("-"+id)?.earliest;
+                    const advance = removed && baseline?.earliest && removed < baseline.earliest;
+                    return <tr key={id} className={advance?"warning-row":undefined}>
+                      <td>{ozonClusterIdsLabel(id,draftClusterNames)}</td><td>{cell(id)}</td><td>{cell("-"+id)}</td>
+                      <td>{advance?"移除后可提前":removed&&baseline?.earliest ? (removed===baseline.earliest?"最早时段不变":"移除后更晚") : removed&&baseline?.message==="所选日期内无可约时段"?"移除后出现可约时段":"待对比"}</td>
+                      <td><button disabled={disabled} onClick={()=>void compareClusterSlots(draft,["all",id,"-"+id])}>查询此集群</button></td>
+                    </tr>;
+                  })}
+                </tbody></table></div>
+              </>;
+            })()}
+          </div>}
           {draftSlotMessages[draft.draftId] && <div className="supply-monitor-state"><Clock3 size={14}/><span>{draftSlotMessages[draft.draftId]}</span></div>}
           {(draftSlots[draft.draftId] ?? []).map((slot) => <button className="supply-draft-slot" key={slot.from} disabled={busy} onClick={() => void finalizeDraft(draft, slot)}><span>{slot.from}—{slot.to}</span><b>确认约仓</b></button>)}
         </article>)}</div>}

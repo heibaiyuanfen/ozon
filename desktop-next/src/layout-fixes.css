@@ -31,3 +31,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.ad-budget-analysis { margin-top: 20px; padding: 16px; border-top: 1px solid var(--line, #dce5f0); }
+.ad-budget-analysis h3 { margin: 16px 0 8px; }
+.ad-budget-inputs, .ad-budget-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; margin: 16px 0; }
+.ad-budget-inputs strong { float: right; }
+.ad-budget-inputs input { display: block; width: 100%; margin: 8px 0; }
+.ad-budget-results dd { margin: 4px 0 0; font-weight: 700; }
