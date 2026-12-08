@@ -176,7 +176,7 @@ export interface OrderRow {
 }
 
 export interface AdvertisingData {
-  campaignTrend: Record<string, AdvertisingData["trend"]>;
+  campaignTrend: Record<string, Array<AdvertisingData["trend"][number] & { tacosPercent?: number }>>;
   impressions: number;
   clicks: number;
   cartAdds: number;

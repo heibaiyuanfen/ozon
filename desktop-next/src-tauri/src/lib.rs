@@ -20,6 +20,7 @@ mod competitor_shop;
 mod competitor_capture;
 mod contracts;
 mod daily_tasks;
+mod ad_adjustment_journal;
 mod freight_quotes;
 mod insights;
 mod listing;
@@ -305,6 +306,8 @@ struct AdvertisingTrendRow {
     orders: i64,
     spend: f64,
     revenue: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tacos_percent: Option<f64>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -3016,6 +3019,7 @@ fn advertising(range: DateRange, state: State<AppState>) -> Result<AdvertisingDa
                 orders: r.get(3)?,
                 spend: r.get(4)?,
                 revenue: r.get(5)?,
+                tacos_percent: None,
             })
         })
         .map_err(|e| e.to_string())?
@@ -3029,9 +3033,19 @@ fn advertising(range: DateRange, state: State<AppState>) -> Result<AdvertisingDa
     }
     let mut campaign_trend_stmt = c.prepare(
         "WITH x AS (SELECT * FROM ad_daily WHERE day BETWEEN ?1 AND ?2),
-              m AS (SELECT EXISTS(SELECT 1 FROM x WHERE sku='') store)
-         SELECT a.campaign_id, a.day, SUM(a.impressions), SUM(a.clicks), SUM(a.orders), SUM(a.spend), SUM(a.revenue)
-         FROM x a CROSS JOIN m WHERE (m.store=1 AND a.sku='') OR (m.store=0 AND a.sku<>'')
+              m AS (SELECT EXISTS(SELECT 1 FROM x WHERE sku='') store),
+              campaign_skus AS (SELECT DISTINCT campaign_id, sku FROM x WHERE sku<>''),
+              campaign_sales AS (
+                  SELECT cs.campaign_id, s.day, SUM(s.revenue) AS revenue
+                  FROM campaign_skus cs JOIN sales_daily s ON s.sku=cs.sku
+                  WHERE s.day BETWEEN ?1 AND ?2
+                  GROUP BY cs.campaign_id, s.day
+              )
+         SELECT a.campaign_id, a.day, SUM(a.impressions), SUM(a.clicks), SUM(a.orders),
+                SUM(a.spend), SUM(a.revenue), SUM(a.spend) * 100.0 / NULLIF(MAX(s.revenue), 0)
+         FROM x a CROSS JOIN m
+         LEFT JOIN campaign_sales s ON s.campaign_id=a.campaign_id AND s.day=a.day AND s.revenue>0
+         WHERE (m.store=1 AND a.sku='') OR (m.store=0 AND a.sku<>'')
          GROUP BY a.campaign_id, a.day ORDER BY a.day"
     ).map_err(|e| e.to_string())?;
     let mut campaign_trend: std::collections::BTreeMap<String, Vec<AdvertisingTrendRow>> =
@@ -3041,6 +3055,7 @@ fn advertising(range: DateRange, state: State<AppState>) -> Result<AdvertisingDa
             day: r.get(1)?, impressions: r.get(2)?, clicks: r.get(3)?, orders: r.get(4)?,
             spend: display_amount(r.get(5)?, cross_border, rate),
             revenue: display_amount(r.get(6)?, cross_border, rate),
+            tacos_percent: r.get(7)?,
         }))
     }).map_err(|e| e.to_string())?;
     for row in campaign_days {
@@ -3267,6 +3282,7 @@ fn campaign_monitor_data(
                 orders: r.get(3)?,
                 spend: r.get(4)?,
                 revenue: r.get(5)?,
+                tacos_percent: None,
             })
         })
         .map_err(|e| e.to_string())?
@@ -14564,6 +14580,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ad_adjustment_journal::list_ad_adjustments,
+            ad_adjustment_journal::save_ad_adjustment,
+            ad_adjustment_journal::save_ad_adjustment_remark,
             product_traffic::product_traffic,
             product_traffic::cross_growth_daily,
             product_traffic::product_traffic_days,

@@ -7,7 +7,7 @@ type Row = Record<string, unknown>;
 type Summary = { reports: Row[]; previous: Row[] | null; updatedAt: string };
 const displayValue = (value:unknown) => value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 const reportId = (row:Row) => String(row.reportId);
-type Product = { id:string; sku:string; warehouseKey:string; knownWarehouse:boolean; name:string; warehouse:string; currency:string; sales:number; pay:number; delivery:number; returns:number; signed:number; quantityMissing:boolean; incomplete:boolean; orderKeys:Set<string>; orderMissing:boolean };
+type Product = { id:string; sku:string; warehouseKey:string; knownWarehouse:boolean; name:string; warehouse:string; currency:string; sales:number; pay:number; commission:number; commissionMissing:boolean; delivery:number; returns:number; signed:number; quantityMissing:boolean; incomplete:boolean; orderKeys:Set<string>; orderMissing:boolean };
 const fields = ["商品成本","头程运费","海外仓操作费","跨境运费"];
 const numeric = (value: unknown) => {
   if ((typeof value !== "number" && typeof value !== "string") || String(value).trim() === "") return null;
@@ -111,7 +111,7 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}
       if(!sku || sku==="0") continue;
       const id=JSON.stringify([sku,warehouse,currency]);
       const item=groups.get(id) ?? {id,sku,warehouseKey:warehouseId ? "id:"+warehouseId : "name:"+row.officeName,knownWarehouse:!!warehouseId || !!row.officeName,name:[row.vendorCode,row.title].filter(Boolean).join(" · ") || sku,warehouse,currency,
-        sales:0,pay:0,delivery:0,returns:0,signed:0,quantityMissing:false,incomplete:false,orderKeys:new Set<string>(),orderMissing:false};
+        sales:0,pay:0,commission:0,commissionMissing:false,delivery:0,returns:0,signed:0,quantityMissing:false,incomplete:false,orderKeys:new Set<string>(),orderMissing:false};
       if(!warehouseId && sign) unknown++;
       item.delivery+=shipping ?? 0;
       if(sign) {
@@ -120,6 +120,14 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}
         if(qty===null || retail===null || pay===null) item.incomplete=true;
         item.sales+=sign*Math.abs(retail ?? 0);
         item.pay+=sign*Math.abs(pay ?? 0);
+        const sellerPrice = numeric(row.retailPriceWithDisc ?? row.retail_price_withdisc_rub);
+        const commissionRate = numeric(row.commissionPercent ?? row.commission_percent);
+        if (qty === null || sellerPrice === null || commissionRate === null) {
+          item.commissionMissing = true;
+        } else {
+          const fee = Math.abs(qty * sellerPrice) * commissionRate / 100;
+          item.commission += sign * Math.sign(fee) * Math.round((Math.abs(fee) + 1e-9) * 100) / 100;
+        }
         if(sign>0) {
           item.signed+=Math.abs(qty ?? 0);
           const orderKey=[row.orderId,row.srid,row.rid].map(value=>value?.trim()).find(value=>value && value!=="0");
@@ -138,6 +146,12 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}
   const currencies=[...new Set(summaries.map(row=>normalizeCurrency(row.currency)))];
   const detailCurrencies=[...new Set(products.map(row=>row.currency))];
   const currency=monthly ? (detailCurrencies.length===1?detailCurrencies[0]:"") : currencies.length===1?currencies[0]:"";
+  const monthlyCommission = monthly && products.length && (currency === "RUB" || currency === "CNY") &&
+    products.every(row => !row.commissionMissing)
+    ? products.reduce((sum, row) => sum + row.commission, 0) : null;
+  const monthlyPayable = monthly && products.length && (currency === "RUB" || currency === "CNY") &&
+    products.every(row => !row.incomplete)
+    ? products.reduce((sum, row) => sum + row.pay, 0) : null;
   const payout=monthly ? (monthly.complete && products.length && currency && products.every(row=>!row.incomplete)
     ? products.reduce((total,row)=>total+row.pay-row.delivery,0):null)
     : summaries.length && currency && summaries.every(row=>numeric(row.bankPaymentSum)!==null)
@@ -232,6 +246,10 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}
     <section className="wbo-panel">
       <div className="wbo-heading"><h2>{periodLabel}广告与利润</h2><button disabled={!!pending} onClick={()=>void refresh("ads",true)}>同步{periodLabel}广告</button></div>
       <dl className="wb-finance-kpis">
+        {monthly && <>
+          <div><dt>WB 佣金 · 按报告费率</dt><dd>{format(monthlyCommission,currency)}</dd></div>
+          <div><dt>商品应付 · 已扣佣金及支付费</dt><dd>{format(monthlyPayable,currency)}</dd></div>
+        </>}
         <div><dt>{monthly?"商品应付减财报物流费":"官方应付总额"}</dt><dd>{format(payout,currency)}</dd></div>
         <div><dt>扣联动成本后利润</dt><dd>{format(profit,currency)}</dd></div>
         <div><dt>整体广告费 · {weekAds.length}/{periodDays} 天</dt><dd>{format(adSpend,adCurrency)}</dd></div>
@@ -241,7 +259,7 @@ export function WbWeeklyFinance({shopId,adCurrency,from,to,headers,rows,monthly}
         const value=event.target.value;
         try {localStorage.setItem(key+":ad",value);setIncluded(value);} catch {setErrors(old=>({...old,local:"广告扣款金额无法保存"}));}
       }}/></label>}
-      <p className="wbo-muted">{monthly ? "月度签收利润沿用周报商品利润口径，按商品应付减财报物流费、联动成本和月内广告费计算。未分摊的平台费用不计入，月度结果不是官方打款金额。" : "净利润 = 官方应付总额 − 联动成本 − 尚未计入 WB 扣款的广告费。广告按店铺币种显示，和官方报告币种不一致时净利润待确认。"}</p>
+      <p className="wbo-muted">{monthly ? "商品应付（forPay）已扣 WB 佣金及支付手续费。净利润以商品应付为起点，扣除财报物流费、联动成本和月内广告费。佣金栏按报告的卖家折后价和费率计算，销售计入、退款冲回。未分摊的平台费用未纳入。" : "净利润 = 官方应付总额 − 联动成本 − 尚未计入 WB 扣款的广告费。广告按店铺币种显示，和官方报告币种不一致时净利润待确认。"}</p>
     </section>
     {!monthly && <><section className="wbo-panel">
       <div className="wbo-heading"><h2>实际投入与回报</h2></div>

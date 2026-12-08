@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { AdAdjustmentJournal } from "./AdAdjustmentJournal";
 import { AdBudgetAnalysis, budgetAnalysis, budgetDefaults, type BudgetInputs } from "./AdBudgetAnalysis";
 import { OzonBidObservations } from "./OzonBidObservations";
 import {
@@ -345,7 +346,8 @@ function Sidebar({
                 ["promotions", "促销活动", BadgePercent],
                 ["products", "商品中心", Box],
                 ["weekly", "经营周报", CalendarDays],
-                ["monthly", "月报利润", BarChart3],
+                ["monthly", "月报利润 · 预估", BarChart3],
+                ["monthly_actual", "月报利润 · 实际", BarChart3],
                 ["inventory", "库存管理", PackageSearch],
                 ["ad_optimization", "广告优化与评估", Megaphone],
               ] as Array<
@@ -418,6 +420,7 @@ function RangeTabs({
   customRange,
   setCustomRange,
   dateLabel = "趋势",
+  actions,
 }: {
   days: number;
   setDays: (days: number) => void;
@@ -426,6 +429,7 @@ function RangeTabs({
   customRange?: DateRange | null;
   setCustomRange?: (range: DateRange | null) => void;
   dateLabel?: string;
+  actions?: ReactNode;
 }) {
   return (
     <div className="range-row">
@@ -458,6 +462,7 @@ function RangeTabs({
             </button>
           ))}
       </div>
+      {actions}
       {setCustomRange && <div className="dashboard-custom-range">
         <label>开始<input aria-label={dateLabel + "开始日期"} type="date" value={customRange?.from || ""} onChange={event => setCustomRange({from:event.target.value,to:customRange?.to && customRange.to >= event.target.value ? customRange.to : event.target.value})}/></label>
         <label>结束<input aria-label={dateLabel + "结束日期"} type="date" value={customRange?.to || ""} min={customRange?.from || undefined} onChange={event => setCustomRange({from:customRange?.from || event.target.value,to:event.target.value})}/></label>
@@ -1146,6 +1151,43 @@ function AdvertisingTrend({ data }: { data: AdvertisingData["trend"] }) {
 }
 
 
+function CampaignSparklines({ days, currency }: {
+  days: AdvertisingData["campaignTrend"][string];
+  currency: string;
+}) {
+  const series = [
+    { label: "CPC", color: "#3978df", values: days.map(day => day.clicks > 0 ? day.spend / day.clicks : null),
+      format: (value: number) => money(value, currency) },
+    { label: "TACOS", color: "#8b59d6", values: days.map(day => day.tacosPercent ?? null),
+      format: (value: number) => pct(value) },
+  ];
+  const dates = days.map(day => Date.parse(day.day) / 86400000);
+  const span = dates.length ? dates[dates.length - 1] - dates[0] : 0;
+  return <div className="campaign-sparklines">{series.map(({label, color, values, format}) => {
+    const valid = values.filter((value): value is number => value != null);
+    const min = Math.min(...valid), max = Math.max(...valid);
+    const points = values.map((value, i) => value == null ? null : {
+      x: span > 0 ? 4 + 76 * (dates[i] - dates[0]) / span : 42,
+      y: max > min ? 4 + 16 * (max - value) / (max - min) : 12,
+      title: days[i].day + " · " + format(value),
+    });
+    return <div className="campaign-sparkline" key={label}>
+      <span>{label}</span>
+      {valid.length ? <svg viewBox="0 0 84 24" role="img" aria-label={label + " 日趋势"} style={{color}}>
+        {points.map((point, i) => {
+          if (!point) return null;
+          const previous = points[i - 1];
+          return <g key={days[i].day}>
+            {previous && dates[i] - dates[i - 1] === 1 &&
+              <line x1={previous.x} y1={previous.y} x2={point.x} y2={point.y} stroke="currentColor" strokeWidth="1.5" />}
+            <circle cx={point.x} cy={point.y} r="1.7" fill="currentColor"><title>{point.title}</title></circle>
+          </g>;
+        })}
+      </svg> : <span title="所选日期内暂无可计算数据">—</span>}
+    </div>;
+  })}</div>;
+}
+
 function SelectedCampaignTrend({daily, selected, range, currency}: {
   daily: AdvertisingData["campaignTrend"]; selected: Set<string>; range: DateRange; currency: string;
 }) {
@@ -1277,6 +1319,7 @@ function Advertising({
   ] as const;
   const [module, setModule] = useState<(typeof modules)[number][0]>("campaigns");
   const [showCreate,setShowCreate]=useState(false);
+  const [showAdjustmentJournal, setShowAdjustmentJournal] = useState(false);
   const [createdId,setCreatedId]=useState("");
   const [campaignQuery, setCampaignQuery] = useState("");
   const [productQuery, setProductQuery] = useState("");
@@ -1422,7 +1465,13 @@ function Advertising({
             onClick={() => setModule(id)}>{label}</button>
         ))}
       </nav>
-      {module !== "series" && <RangeTabs days={days} setDays={setDays} customRange={customRange} setCustomRange={setCustomRange} dateLabel="广告统计" />}
+      {module !== "series" && <RangeTabs days={days} setDays={setDays} customRange={customRange} setCustomRange={setCustomRange} dateLabel="广告统计"
+        actions={module === "campaigns" && <button type="button" className="ad-journal-toggle"
+          aria-expanded={showAdjustmentJournal} aria-controls="ad-adjustment-journal"
+          onClick={() => setShowAdjustmentJournal(open => !open)}>广告调整日志</button>} />}
+      {module === "campaigns" && showAdjustmentJournal &&
+        <AdAdjustmentJournal key={shopId} shopId={shopId} range={reportingRange}
+          today={iso(new Date())} campaigns={activityRows} monitorId={monitorId} />}
       {module === "campaigns" && <>
       <section className="card ozon-selection-board">
         <div className="section-heading">
@@ -1471,11 +1520,12 @@ function Advertising({
         {showCreate&&<CreateOzonCampaign shopId={shopId} close={()=>setShowCreate(false)} created={id=>{setCreatedId(id);setShowCreate(false);setCampaignQuery(id);void loadCampaignInventory();}}/>}
         {!crossBorder && batchMessage && <p role="status">{batchMessage}</p>}
         <div className="ozon-ad-table"><table>
-          <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>
+          <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th title="CPC = 活动消耗 ÷ 点击。TACOS = 活动消耗 ÷ 该活动关联 SKU 的同期总销售额。">广告趋势</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>
           <tbody>{activityRows.map(({id,name,state,budget,stats})=><tr key={id} data-selected={performanceSelection.has(id)} onDoubleClick={()=>setMonitorId(id)}>
             <td onDoubleClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={"选择活动 "+(name || id)} checked={performanceSelection.has(id)} onChange={e=>selectPerformance([id],e.target.checked)}/></td>
             <td>{id}</td><td><button className="ozon-ad-link" onClick={()=>setMonitorId(id)}>{name || id}</button></td>
             <td>{state ? ({"CAMPAIGN_STATE_RUNNING":"投放中","CAMPAIGN_STATE_STOPPED":"已暂停","CAMPAIGN_STATE_ARCHIVED":"已归档"} as Record<string,string>)[state] ?? state : "—"}</td>
+            <td><CampaignSparklines days={(statsCurrent ? data.campaignTrend[id] : undefined) ?? []} currency={currency}/></td>
             <td>{stats?.paymentType || "—"}</td><td>{budget == null ? "—" : money(budget,"RUB")}</td>
             <td>{stats?.impressions ?? "—"}</td><td>{stats?.clicks ?? "—"}</td><td>{stats?.orders ?? "—"}</td>
             <td>{stats ? money(stats.spend,currency) : "—"}</td><td>{stats ? money(stats.revenue,currency) : "—"}</td>
