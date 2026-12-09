@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { BadgeRussianRuble, Box, ExternalLink, Search } from "lucide-react";
 import { supplyClusterPlans } from "./bridge";
 import type { SupplyClusterPlan } from "./types";
-import { officialLogisticsTariff, OZON_LOGISTICS_DESTINATIONS, OZON_LOGISTICS_TARIFF_META } from "./ozon-tariffs";
+import { officialLocalLogisticsTariff, officialLogisticsTariff, type OzonLogisticsTariff, OZON_LOGISTICS_DESTINATIONS, OZON_LOGISTICS_TARIFF_META } from "./ozon-tariffs";
 import { ozonClusterZh } from "./ozon-clusters";
 import "./delivery-fee-query.css";
 
@@ -47,11 +47,11 @@ export function DeliveryFeeQueryPage() {
   const destinations = useMemo(() => OZON_LOGISTICS_DESTINATIONS.filter((name) => {
     const needle = destinationQuery.trim().toLocaleLowerCase();
     return !needle || name.toLocaleLowerCase().includes(needle) || ozonClusterZh(name).includes(needle);
-  }).map((name) => ({ name, tariff: officialLogisticsTariff(name, volume) })), [destinationQuery, volume]);
+  }).map((name) => ({ name, tariff: officialLogisticsTariff(name, volume), local: officialLocalLogisticsTariff(name, volume) })), [destinationQuery, volume]);
 
   return <div className="delivery-fee-page">
     <header className="page-header">
-      <div><span className="eyebrow">OZON OFFICIAL LOGISTICS TARIFF</span><h1>基础配送费查询</h1><p>从莫斯科发往各配送区域，按商品体积和售价查询官方基础物流费</p></div>
+      <div><span className="eyebrow">OZON OFFICIAL LOGISTICS TARIFF</span><h1>基础配送费查询</h1><p>按商品体积和售价，对比莫斯科发货与同集群本地发货的基础配送费</p></div>
       <a className="delivery-source" href={OZON_LOGISTICS_TARIFF_META.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>查看官方费率表</a>
     </header>
 
@@ -73,13 +73,31 @@ export function DeliveryFeeQueryPage() {
       <article><Box/><span>当前商品<b>{selected ? selected.offerId || selected.sku : "手动查询"}</b></span></article>
       <article><BadgeRussianRuble/><span>计费档位<b>{numericPrice <= 300 ? "售价 ≤ 300 ₽" : "售价 > 300 ₽"}</b></span></article>
       <article><span>包装体积<b>{volume ? `${volume.toFixed(3)} L` : "请填写完整尺寸"}</b><small>长 × 宽 × 高 ÷ 1000</small></span></article>
-      <article><span>官方费率生效日<b>{OZON_LOGISTICS_TARIFF_META.effectiveFrom}</b><small>始发区域：{ozonClusterZh(OZON_LOGISTICS_TARIFF_META.origin)}</small></span></article>
+      <article><span>官方费率生效日<b>{OZON_LOGISTICS_TARIFF_META.effectiveFrom}</b><small>莫斯科发货与本地发货</small></span></article>
     </section>
 
     <section className="card delivery-table-card">
-      <header><div><h2>各区域基础配送费</h2><p>费用为单件商品基础配送参考，不包含佣金、末端附加费及越库费用。</p></div><label><Search size={15}/><input value={destinationQuery} onChange={(e)=>setDestinationQuery(e.target.value)} placeholder="筛选配送区域"/></label></header>
-      <table><thead><tr><th>配送区域</th><th>俄文名称</th><th>匹配体积档</th><th>≤ 300 ₽</th><th>&gt; 300 ₽</th><th>当前适用</th></tr></thead>
-      <tbody>{destinations.map(({name,tariff})=><tr key={name}><td><b>{ozonClusterZh(name)}</b></td><td>{name}</td><td>{tariff && volume ? `≤ ${tariff.maxLiters} L` : "—"}</td><td>{tariff && volume ? `${tariff.under300.toFixed(2)} ₽` : "—"}</td><td>{tariff && volume ? `${tariff.over300.toFixed(2)} ₽` : "—"}</td><td><strong className="delivery-current">{tariff && volume ? `${(numericPrice <= 300 ? tariff.under300 : tariff.over300).toFixed(2)} ₽` : "等待尺寸"}</strong></td></tr>)}</tbody></table>
+      <header><div><h2>各区域基础配送费</h2><p>按目的地区并排比较两条路线的单件基础配送费。蓝色标出当前售价档。费率表未列出的路线显示「—」。费用范围为基础配送，不含末端附加费、佣金或越库费用。</p></div><label><Search size={15}/><input value={destinationQuery} onChange={(e)=>setDestinationQuery(e.target.value)} placeholder="筛选配送区域"/></label></header>
+      <div className="delivery-route-comparison"><table><thead><tr>
+        <th rowSpan={2}>配送区域</th><th rowSpan={2}>匹配体积档</th>
+        <th colSpan={2} scope="colgroup">莫斯科 → 该地区</th>
+        <th colSpan={2} scope="colgroup">该地区 → 本地</th>
+      </tr><tr><th>≤ 300 ₽</th><th>&gt; 300 ₽</th><th>≤ 300 ₽</th><th>&gt; 300 ₽</th></tr></thead>
+      <tbody>{destinations.map(({name, tariff, local}) => <tr key={name}>
+        <td><b>{ozonClusterZh(name)}</b><small>{name}</small></td>
+        <td>{tariff ? `≤ ${tariff.maxLiters} L` : "—"}
+          {local && local.maxLiters !== tariff?.maxLiters && <small>本地 ≤ {local.maxLiters} L</small>}</td>
+        <TariffCells tariff={tariff?.isFallback ? null : tariff} under300={numericPrice <= 300} />
+        <TariffCells tariff={local} under300={numericPrice <= 300} />
+      </tr>)}</tbody></table></div>
     </section>
   </div>;
+}
+
+function TariffCells({tariff, under300}: {tariff: OzonLogisticsTariff | null; under300: boolean}) {
+  return <>{(["under300", "over300"] as const).map((band) => <td key={band}>
+    {tariff ? <span className={(band === "under300") === under300 ? "delivery-current" : undefined}>
+      {tariff[band].toFixed(2)} ₽
+    </span> : "—"}
+  </td>)}</>;
 }

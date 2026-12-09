@@ -3940,6 +3940,46 @@ fn export_product_analysis_json(
     write_analysis_json(input, &state.data_dir, None)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CampaignSkuStock {
+    from: String,
+    to: String,
+    daily_units: Option<f64>,
+    available_stock: Option<i64>,
+    stock_updated_at: Option<String>,
+    sellable_days: Option<f64>,
+}
+
+#[tauri::command]
+fn campaign_sku_stock(
+    shop_id: String,
+    sku: String,
+    to: String,
+    state: State<'_, AppState>,
+) -> Result<CampaignSkuStock, String> {
+    let end = to.parse::<chrono::NaiveDate>().map_err(|_| "结束日期无效")?;
+    let from = end.checked_sub_signed(chrono::Duration::days(29))
+        .ok_or("日期超出有效范围")?.to_string();
+    let snapshot = background_state(&state)?;
+    if snapshot.active_shop_id.lock().map_err(|_| "店铺状态锁异常")?.as_str() != shop_id {
+        return Err("店铺已切换，请重新打开活动".into());
+    }
+    let c = db(&snapshot)?;
+    let daily_units: Option<f64> = c.query_row(
+        "SELECT SUM(ordered_units) / 30.0 FROM sales_daily WHERE sku=?1 AND day BETWEEN ?2 AND ?3",
+        params![sku, from, to], |row| row.get(0),
+    ).map_err(|e| e.to_string())?;
+    let (available_stock, stock_updated_at): (Option<i64>, Option<String>) = c.query_row(
+        "SELECT SUM(available_stock), MAX(updated_at) FROM inventory_stock WHERE sku=?1",
+        [&sku], |row| Ok((row.get(0)?, row.get(1)?)),
+    ).map_err(|e| e.to_string())?;
+    let sellable_days = daily_units.filter(|daily| *daily > 0.0)
+        .zip(available_stock)
+        .map(|(daily, available)| available as f64 / daily);
+    Ok(CampaignSkuStock { from, to, daily_units, available_stock, stock_updated_at, sellable_days })
+}
+
 #[tauri::command]
 fn export_campaign_ad_json(
     input: ProductAnalysisJsonExport,
@@ -14688,6 +14728,7 @@ pub fn run() {
             export_product_costs,
             export_product_analysis_json,
             export_campaign_ad_json,
+            campaign_sku_stock,
             export_all_ozon_ads,
             export_dataset,
             packing::export_packing_documents,

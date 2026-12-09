@@ -615,20 +615,36 @@ function summarizeOverview(rows: OverviewScopeDay[]) {
   };
 }
 
-function ScopedOverviewMetrics({ rows, currency }: { rows: OverviewScopeDay[]; currency: string }) {
+type CampaignSkuStock = {
+  from: string; to: string; dailyUnits: number | null; availableStock: number | null;
+  stockUpdatedAt: string | null; sellableDays: number | null;
+};
+
+function ScopedOverviewMetrics({ rows, currency, stock }: {
+  rows: OverviewScopeDay[]; currency: string;
+  stock?: { data?: CampaignSkuStock; error?: string };
+}) {
   const metrics = summarizeOverview(rows);
   const amount = (value: number | null) => value == null ? "—" : money(value, currency);
-  return <div className="metric-strip">
+  const stockValue = (value: number | null | undefined, unit: string, digits = 0) =>
+    value == null ? "—" : value.toFixed(digits) + " " + unit;
+  return <div className={stock ? "metric-strip campaign-sku-metrics" : "metric-strip"}>
     <Stat tone="blue" label="销售额" value={amount(metrics.revenue)} note="所选范围" />
     <Stat tone="green" label="销量" value={String(metrics.units ?? "—")} note="下单件数" />
+    {stock && <Stat tone="green" label="最近 30 天日均销量" value={stockValue(stock.data?.dailyUnits, "件/天", 2)}
+      note={stock.data ? stock.data.from + " 至 " + stock.data.to : stock.error ? "库存与销量读取失败" : "正在读取…"} />}
     <Stat tone="blue" label="平均售价" value={amount(metrics.averageSellingPrice)} note="销售额 ÷ 销量" />
     <Stat tone="orange" label="广告花费" value={amount(metrics.adSpend)} note="商品级归因" />
     <Stat tone="purple" label="广告销售额" value={amount(metrics.adRevenue)} note="商品级归因" />
     <Stat tone="purple" label="广告订单量" value={String(metrics.adOrders ?? "—")} note="商品级归因" />
+    {stock && <Stat tone="blue" label="可售库存" value={stockValue(stock.data?.availableStock, "件")}
+      note={stock.data?.stockUpdatedAt ? "库存快照 " + stock.data.stockUpdatedAt : "库存管理 · 可售数量"} />}
     <Stat tone="purple" label="ACOS" value={pct(metrics.acosPercent)} note="广告花费 ÷ 广告销售额" />
     <Stat tone="purple" label="TACOS" value={pct(metrics.tacosPercent)} note="广告花费 ÷ 销售额" />
     <Stat tone="purple" label="CTR" value={pct(metrics.ctrPercent)} note="点击 ÷ 曝光" />
     <Stat tone="purple" label="CVR" value={pct(metrics.cvrPercent)} note="广告订单 ÷ 点击" />
+    {stock && <Stat tone="green" label="可售天数" value={stockValue(stock.data?.sellableDays, "天", 1)}
+      note="可售库存 ÷ 最近 30 天日均销量" />}
     <Stat tone="green" label="退货件数" value={String(metrics.returns ?? "—")} note="SKU 事件 / 销售统计" />
     <Stat tone="green" label="取消件数" value={String(metrics.cancellations ?? "—")} note="SKU 事件 / 销售统计" />
   </div>;
@@ -1722,10 +1738,13 @@ function CampaignProductPreview({data}: {data: CampaignMonitorData | null}) {
     {image && <div className="ozon-ad-image-preview" role="dialog" aria-label="商品图片"><button type="button" onClick={()=>setImage("")}>关闭</button><img src={image} alt="商品图片"/></div>}
   </section>;
 }
-function ScopedOverviewReport({report,currency}: {report?: {rows?: OverviewScopeDay[]; error?: string} | null; currency: string}) {
+function ScopedOverviewReport({report,currency,stock}: {
+  report?: {rows?: OverviewScopeDay[]; error?: string} | null; currency: string;
+  stock?: {data?: CampaignSkuStock; error?: string};
+}) {
   return report?.error ? <div className="error-banner" role="alert">读取看板失败：{report.error}</div> :
           report?.rows ? <>
-            <ScopedOverviewMetrics rows={report.rows} currency={currency} />
+            <ScopedOverviewMetrics rows={report.rows} currency={currency} stock={stock} />
             {report.rows.some((row) => row.hasSales || row.hasAds || row.returns != null || row.cancellations != null)
               ? <TrendChart data={report.rows} showTacos />
               : <p role="status">所选日期内暂无该单品或系列的销售和广告数据。</p>}
@@ -1741,6 +1760,8 @@ function useCampaignSkuOverview(data: CampaignMonitorData | null, shopId: string
   const key = JSON.stringify([shopId, campaignId, sku, from, to]);
   const [report, setReport] = useState<{key: string; rows?: OverviewScopeDay[]; error?: string}>();
 
+  const [stock, setStock] = useState<{key: string; data?: CampaignSkuStock; error?: string}>();
+
   useEffect(() => {
     if (!sku || !from || !to) return;
     let active = true;
@@ -1751,10 +1772,13 @@ function useCampaignSkuOverview(data: CampaignMonitorData | null, shopId: string
     }).catch(error => {
       if (active) setReport({key, error: String(error)});
     });
+    void invoke<CampaignSkuStock>("campaign_sku_stock", {shopId, sku, to})
+      .then(data => { if (active) setStock({key, data}); })
+      .catch(error => { if (active) setStock({key, error: String(error)}); });
     return () => { active = false; };
-  }, [sku, from, to, key]);
+  }, [sku, from, to, key, shopId, data]);
 
-  return {product, setSelection, report: report?.key === key ? report : undefined};
+  return {product, setSelection, report: report?.key === key ? report : undefined, stock: stock?.key === key ? stock : undefined};
 }
 
 function CampaignSkuOverview({data, currency, overview, analysis, onChange, onReset}: {
@@ -1773,7 +1797,7 @@ function CampaignSkuOverview({data, currency, overview, analysis, onChange, onRe
         {data.products.map(row=><option key={row.sku} value={row.sku}>{row.offerId ? row.offerId+" · " : ""}{row.sku}</option>)}
       </select>
     </div>
-    <ScopedOverviewReport report={report} currency={currency}/>
+    <ScopedOverviewReport report={report} currency={currency} stock={overview.stock ?? {}}/>
     <AdBudgetAnalysis analysis={analysis} onChange={onChange} onReset={onReset} />
   </section>;
 }
@@ -1855,7 +1879,7 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
   }), { spend: 0, revenue: 0, orders: 0, clicks: 0, impressions: 0 });
   const rates = campaignRates(total);
   const exportJson = async () => {
-    if (!data || exporting || (overview.product && !overview.report)) return;
+    if (!data || exporting || (overview.product && (!overview.report || !overview.stock))) return;
     const range = { from: data.productFrom, to: data.productTo };
     const payload = {
       schemaVersion: 1,
@@ -1871,6 +1895,8 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
         totals: overview.report?.rows ? summarizeOverview(overview.report.rows) : null,
         daily: overview.report?.rows?.map(row => ({ ...row, ...summarizeOverview([row]) })) ?? null,
         error: overview.report?.error ?? null,
+        stockCoverage: overview.stock?.data ?? null,
+        stockCoverageError: overview.stock?.error ?? null,
         budgetAnalysis: analysis,
       } : null,
       metricDefinitions: campaignRateDefinitions,
@@ -1918,7 +1944,7 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
       <button className="monitor-close" onClick={close}>×</button>
       <header className="monitor-heading">
         <div><h2>{data?.name || campaignId}</h2><p>活动 ID {campaignId} · {data?.state || "读取中"}</p></div>
-        <button type="button" className="monitor-export" disabled={!data || exporting || Boolean(overview.product && !overview.report)} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
+        <button type="button" className="monitor-export" disabled={!data || exporting || Boolean(overview.product && (!overview.report || !overview.stock))} onClick={() => void exportJson()}>{exporting ? "正在导出…" : "导出广告 JSON"}</button>
         <button type="button" className="monitor-export" disabled={syncingProducts || busy} onClick={() => void syncProducts()}>{syncingProducts?"同步中…":"同步活动商品"}</button>
         {cacheMessage && <p className="monitor-export-result" role="status">{cacheMessage}</p>}
         {exportResult && <p className="monitor-export-result" role="status">{exportResult}</p>}

@@ -1,4 +1,4 @@
-"""Generate the compact Moscow-origin Ozon logistics tariff bundle.
+"""Generate the compact Moscow-origin and local-route Ozon logistics tariff bundle.
 
 The source workbook is downloaded from Ozon Seller Education.  Keeping the
 conversion deterministic lets us audit a displayed rate against the official
@@ -37,17 +37,20 @@ def main() -> None:
     defaults = book.worksheets[1]
 
     routes: dict[str, list[dict[str, float]]] = {}
+    local_routes: dict[str, list[dict[str, float]]] = {}
     for row in logistics.iter_rows(min_row=4, values_only=True):
         volume, origin, destination, under_300, over_300 = row[1:6]
-        if origin != MOSCOW or not destination or under_300 is None or over_300 is None:
+        if not destination or under_300 is None or over_300 is None:
             continue
-        routes.setdefault(str(destination), []).append(
-            {
-                "maxLiters": band_max(str(volume)),
-                "under300": float(under_300),
-                "over300": float(over_300),
-            }
-        )
+        rate = {
+            "maxLiters": band_max(str(volume)),
+            "under300": float(under_300),
+            "over300": float(over_300),
+        }
+        if origin == MOSCOW:
+            routes.setdefault(str(destination), []).append(rate)
+        if origin == destination:
+            local_routes.setdefault(str(destination), []).append(rate)
 
     fallback: list[dict[str, float]] = []
     for row in defaults.iter_rows(min_row=4, values_only=True):
@@ -56,9 +59,9 @@ def main() -> None:
             continue
         fallback.append(
             {
-                "maxLiters": band_max(str(volume)),
-                "under300": float(under_300),
-                "over300": float(over_300),
+            "maxLiters": band_max(str(volume)),
+            "under300": float(under_300),
+            "over300": float(over_300),
             }
         )
 
@@ -68,6 +71,7 @@ def main() -> None:
         "sourceFile": SOURCE.name,
         "origin": MOSCOW,
         "routes": routes,
+        "localRoutes": local_routes,
         "fallback": fallback,
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

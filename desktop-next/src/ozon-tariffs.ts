@@ -12,6 +12,7 @@ type OzonLogisticsTariffBundle = {
   sourceFile: string;
   origin: string;
   routes: Record<string, OzonLogisticsTariff[]>;
+  localRoutes: Record<string, OzonLogisticsTariff[]>;
   fallback: OzonLogisticsTariff[];
 };
 
@@ -59,6 +60,10 @@ export function officialLogisticsTariff(clusterName: string, volumeLiters: numbe
     sourceUrl: bundle.sourceUrl,
     origin: bundle.origin,
   } : null;
+}
+
+export function officialLocalLogisticsTariff(destination: string, volumeLiters: number) {
+  return matchVolume(bundle.localRoutes[destination] ?? [], volumeLiters);
 }
 
 export const OZON_LOGISTICS_TARIFF_META = {

@@ -52,3 +52,5 @@
 .ad-adjustment-actions { display: flex; gap: 8px; grid-column: 1 / -1; }
 .ad-adjustment-journal h3 { margin: 16px 0 8px; }
 .ad-adjustment-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 140px; }
+
+.metric-strip.campaign-sku-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
