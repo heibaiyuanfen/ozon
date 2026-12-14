@@ -3119,3 +3119,9 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 - 从现有 2026-08-28 官方费率工作簿提取 28 个同集群线路，配送费查询并列显示莫斯科和本地发货的两档售价费率。工作簿未列出的本地路线留空。
 - 费率样例、cargo check --locked、28 项广告实验回归、pnpm build 和正式 Release 通过。已覆盖根目录启动器，38,001,152 字节，SHA-256 为 6F32728334A2BCFFDF21DE5D8BED9121D1CBCAAFAC9FD82D2F8BF1BE3E05414C，与发布产物一致。
 - 新版已发起启动，用户停止桌面操作，页面可见验收未完成。
+
+### 2026-12-14 OGR 多方案与垫资 ROI
+报表与利润新增按店铺保存在本机的多方案、复制、预览、异常分摊、税务试算。垫资只计成交及损坏件的采购与国内运费，汇总按总利润除以总垫资。cargo check --locked、5 项 Rust profit 测试、3 项 Node ROI 测试、pnpm build 和 scripts/build-tauri-release.cmd 通过。根目录覆盖后校验 SHA256 FC4341DB4570F297CE28558D678C4657672F93C8063010CE3BE38B61B050ADE8。启动后在 tauri.localhost 确认可见 OGR 页面、垫资 ROI、汇总与明细，未改动用户方案。
+
+### 2026-12-14 OGR 企业所得税与凭证对比
+旧方案兼容默认有效税率 5%、采购可扣除 100%，按批估计，不跨方案抵亏。加入采购不可扣、普票和专票试算及税后垫资 ROI。cargo check --locked、5 项 Rust profit、5 项 Node OGR、pnpm build、scripts/build-tauri-release.cmd 均通过。覆盖根目录启动器并核对 SHA256 2FF940C895F7FF042D4CECD2D7E6BB2290C09C921EF405997C3445FA39CF038B。启动后通过 tauri.localhost 实际窗口检查了税后汇总、对比表头与采购凭证明细。

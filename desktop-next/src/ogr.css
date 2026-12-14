@@ -1,0 +1,156 @@
+.ogr {
+  display: grid;
+  gap: 16px;
+  color: #183151;
+  font-size: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ogr header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ogr h1 {
+  margin: 6px 0;
+  font-size: 27px;
+}
+.ogr section {
+  padding: 20px;
+  background: white;
+  border: 1px solid #dde7f4;
+  border-radius: 16px;
+  min-width: 0;
+}
+.ogr button,
+.ogr input,
+.ogr select {
+  border: 1px solid #cddff6;
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: #204675;
+  background: #fff;
+  max-width: 100%;
+}
+.ogr button,
+.ogr summary,
+.ogrList tr {
+  cursor: pointer;
+}
+.ogr button:hover,
+.ogr .primary {
+  color: white;
+  background: #1968ee;
+}
+.ogr small {
+  display: block;
+  color: #637891;
+  font-size: 12px;
+  line-height: 1.65;
+  margin-top: 5px;
+}
+.ogrTotals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  background: #f1f7ff;
+  gap: 12px;
+  padding: 16px;
+  margin: 14px 0;
+  border-radius: 12px;
+  color: #567497;
+  font-size: 12px;
+}
+.ogrTotals b {
+  display: block;
+  color: #124998;
+  font-size: 18px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.ogrList {
+  overflow: auto;
+  max-height: 290px;
+}
+.ogr table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  margin-top: 10px;
+}
+.ogr td,
+.ogr th {
+  text-align: right;
+  padding: 9px 7px;
+  border-bottom: 1px solid #e6edf6;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ogr td:first-child,
+.ogr th:first-child {
+  text-align: left;
+}
+.ogr th {
+  position: sticky;
+  top: 0;
+  background: #f6f8fc;
+  color: #5f728d;
+  z-index: 1;
+}
+.ogrList .selected,
+.ogrList tr:hover {
+  background: #edf5ff;
+  color: #135ad4;
+}
+.ogrSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.ogrSplit > div {
+  overflow: auto;
+}
+.ogrEdit > div,
+.ogr details > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.ogr label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: #47607c;
+}
+.ogr label input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ogr summary {
+  font-weight: 650;
+  padding: 12px;
+  background: #f1f6fc;
+  border-radius: 9px;
+  margin-top: 10px;
+}
+.ogr p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.ogr [role="alert"],
+.ogr .loss {
+  color: #bc3123;
+}
+.ogrSplit tbody tr:last-child {
+  background: #e4f8f3;
+  font-weight: bold;
+}
+@media (max-width: 1150px) {
+  .ogrSplit {
+    grid-template-columns: 1fr;
+  }
+}

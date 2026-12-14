@@ -35,6 +35,7 @@ export type PageKey =
   | "selection_library"
   | "local_selection"
   | "new_product_profit"
+  | "ogr_profit"
   | "delivery_fee_query"
   | "product_transfer"
   | "competitor_shop"
