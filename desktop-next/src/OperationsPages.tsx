@@ -3628,7 +3628,7 @@ function CrossBorderView({ data, reload }: { data: CrossBorderReport | null; rel
             <div>
               <h2>未完整核算 SKU 明细</h2>
               <p>
-                共 {incompleteRows.length} 个 SKU。采购成本和重量可在“产品成本”补录；
+                共 {incompleteRows.length} 个 SKU。点击“编辑成本”补录采购成本和重量，保存后自动重新核算。
                 历史费率不足需要继续同步 Finance 结算样本。
               </p>
             </div>
@@ -3638,18 +3638,26 @@ function CrossBorderView({ data, reload }: { data: CrossBorderReport | null; rel
             <thead>
               <tr>
                 <th>货号 / SKU</th>
+                <th>图片</th>
                 <th>商品</th>
                 <th>销量</th>
                 <th>当前成本</th>
                 <th>重量 / 运费</th>
                 <th>缺失原因</th>
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
               {incompleteRows.map((row) => (
                 <tr key={`missing-${row.sku}`}>
                   <td><b>{row.offerId || "—"}</b><small>{row.sku}</small></td>
-                  <td>{row.productName || "—"}</td>
+                  <td>
+                    <div className="cross-sku-photo">
+                      暂无图片
+                      {row.imageUrl && <img key={row.imageUrl} src={row.imageUrl} alt={row.productName || row.sku} loading="lazy" onError={e => { e.currentTarget.hidden = true; }} />}
+                    </div>
+                  </td>
+                  <td style={{maxWidth: 340, overflowWrap: "anywhere"}}>{row.productName || "—"}</td>
                   <td>{row.units}</td>
                   <td>{row.purchaseCostCny == null ? "未填写" : cny(row.purchaseCostCny)}</td>
                   <td>
@@ -3660,6 +3668,18 @@ function CrossBorderView({ data, reload }: { data: CrossBorderReport | null; rel
                     <div className="missing-reasons">
                       {missingReasons(row).map((reason) => <span key={reason}>{reason}</span>)}
                     </div>
+                  </td>
+                  <td>
+                    <button className="outline-button" disabled={!row.sku.trim()} onClick={() => {
+                      setCostMessage("");
+                      setCostEditor({
+                        ...row, unitCost: row.purchaseCostCny,
+                        missingPurchase: row.purchaseCostCny == null,
+                        missingWeight: row.weightKg == null,
+                        missingDimensions: false,
+                        missingFirstMile: false,
+                      });
+                    }}>编辑成本</button>
                   </td>
                 </tr>
               ))}

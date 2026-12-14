@@ -948,6 +948,8 @@ mod tests {
     #[test]
     fn cross_border_sheet_allocates_ads_and_reconciles_profit() {
         let item = super::super::CrossBorderProfitRow {
+            image_url: String::new(), first_mile_cost: None, length_cm: None,
+            width_cm: None, height_cm: None, note: String::new(),
             sku: "SKU-CROSS".into(),
             offer_id: "OFFER".into(),
             product_name: "跨境商品".into(),

@@ -3125,3 +3125,36 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 
 ### 2026-12-14 OGR 企业所得税与凭证对比
 旧方案兼容默认有效税率 5%、采购可扣除 100%，按批估计，不跨方案抵亏。加入采购不可扣、普票和专票试算及税后垫资 ROI。cargo check --locked、5 项 Rust profit、5 项 Node OGR、pnpm build、scripts/build-tauri-release.cmd 均通过。覆盖根目录启动器并核对 SHA256 2FF940C895F7FF042D4CECD2D7E6BB2290C09C921EF405997C3445FA39CF038B。启动后通过 tauri.localhost 实际窗口检查了税后汇总、对比表头与采购凭证明细。
+## 2026-12-02 正式版启动器更新
+- 使用 main 的 d2aadc3 执行 cargo check --locked、Rust 测试（276 通过、11 忽略）、pnpm build 和指定 Release 构建，均通过。
+- 已覆盖并启动根目录 EXE，大小、修改时间及 SHA-256 与 Release 一致。37,193,728 字节，2026-12-02 00:43:26，8BABF852FF86A98E122493B42A62747D2B3A51097867150D31C12C5DD1732F58。
+- 已确认经营总览从 tauri.localhost 内嵌页面加载。用户按 Esc 停止桌面控制，WB 商品编辑和广告更新未完成界面验收。
+
+## 2026-12-06 正式版启动器更新
+- 使用 main 的 a607061 执行 cargo check --locked、Rust 测试（282 通过、11 忽略）、pnpm build 和指定 Release 构建，均通过。
+- 已覆盖并启动根目录 EXE，大小、修改时间及 SHA-256 与 Release 一致。38,038,016 字节，2026-12-06 00:17:26，8CA1F3E95CA854A4D67E06BC0F7F20D47E586910BC2F848AA535C6E642CCC165。
+- 已确认 tauri.localhost 内嵌经营总览正常加载，TACOS 趋势线可见。用户按 Esc 停止桌面控制，采购履约看板等页面未完成验收。
+
+## 2026-12-07 本机更新与正式构建
+- main 快进至 168228f，保留远程及本地交付记录。
+- cargo check --locked、Rust 测试（282 通过、11 忽略）、pnpm build 和指定 Release 构建通过。
+- 已覆盖并启动根目录 EXE，大小、修改时间和 SHA-256 与 Release 一致。38,044,160 字节，2026-12-07 23:35:59，8A61D14CDB11892348CCF7784E11D17048B68056C095D222542A0F1C8071AAE0。
+- 已确认 tauri.localhost 内嵌前端及广告运营的活动与预算页面正常加载，按商品查广告活动入口可见。未执行实际广告修改。
+
+## 2026-12-08 本机更新与正式构建
+- main 快进至 390abb5，保留远程及本地交付记录。
+- cargo check --locked、Rust 测试（282 通过、11 忽略）、pnpm build 和正式 Release 构建通过。
+- 已覆盖并启动根目录 EXE，大小、修改时间及 SHA-256 与 Release 一致。37,995,520 字节，2026-12-08 23:35:36，534E4280522B0825EE7FD2681EAEA5759A7406FB2C4476DD975D9769DE32504B。
+- 已确认 tauri.localhost 内嵌经营总览正常加载。用户按 Esc 停止桌面操作，广告调整日志未完成界面验收。
+
+## 2026-12-13 本机更新与正式构建
+- main 快进至 39d46cf，保留远程及本地交付记录。
+- cargo check --locked、Rust 测试（282 通过、11 忽略）、pnpm build 和正式 Release 构建通过。
+- 已覆盖并启动根目录 EXE，大小、修改时间及 SHA-256 与 Release 一致。38,011,392 字节，2026-12-13 18:57:48，41E15BC4EBB477BACF88FEA5E5130AA43337E66A4FD0A0A929B8F0F70DDC8B4E。
+- 已确认 tauri.localhost 内嵌经营总览正常加载。
+
+## 2026-12-13 至 14 日 跨境店铺利润明细与正式版更新
+- 未完整核算 SKU 明细增加商品主图、缺图提示和按 SKU 编辑成本入口，保存后重新读取利润报表。
+- 13 日正式版已覆盖并启动，确认内嵌页面、图片列与编辑按钮。未实测编辑保存。
+- 14 日合并 bc0cdeb 后 cargo check --locked、Rust 测试（282 通过、11 忽略）、OGR 测试（5 通过）和 pnpm build 通过。两次均使用 desktop-next/scripts/build-tauri-release.cmd 构建并校验根目录 EXE 的大小、修改时间和 SHA-256。
+- 14 日正式版 38,026,240 字节，SHA-256 为 29647578C02122E78001A1F7D99F7AC8AAC6B94CAD82FEBBADCC20A6142180C5。已启动并确认 tauri.localhost 加载，桌面验收中止，OGR 页面未实测。

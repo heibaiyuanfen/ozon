@@ -749,6 +749,12 @@ struct AnalyticsDetail {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CrossBorderProfitRow {
+    image_url: String,
+    first_mile_cost: Option<f64>,
+    length_cm: Option<f64>,
+    width_cm: Option<f64>,
+    height_cm: Option<f64>,
+    note: String,
     sku: String,
     offer_id: String,
     product_name: String,
@@ -7782,7 +7788,7 @@ fn cross_border_report_blocking(
     let acquiring_rate = (sales_shop > 0.0 && acquiring_shop > 0.0)
         .then_some(acquiring_shop / sales_shop)
         .filter(|x| *x <= 0.10);
-    let mut q=c.prepare("SELECT s.sku,COALESCE(MAX(p.offer_id),''),COALESCE(MAX(NULLIF(p.name,'')),MAX(s.product_name),''),SUM(s.ordered_units),SUM(s.revenue),pc.unit_cost_cny,pc.weight_kg,COALESCE((SELECT SUM(f.amount)FROM finance_transactions f WHERE f.sku=s.sku AND substr(f.operation_date,1,10)BETWEEN ?1 AND ?2),0),COALESCE((SELECT COUNT(*)FROM finance_transactions f WHERE f.sku=s.sku AND substr(f.operation_date,1,10)BETWEEN ?1 AND ?2),0)FROM sales_daily s LEFT JOIN products p ON p.sku=s.sku LEFT JOIN product_costs pc ON pc.sku=s.sku WHERE s.day BETWEEN ?1 AND ?2 GROUP BY s.sku HAVING SUM(s.ordered_units)>0 ORDER BY SUM(s.revenue)DESC").map_err(|e|e.to_string())?;
+    let mut q=c.prepare("SELECT s.sku,COALESCE(MAX(p.offer_id),''),COALESCE(MAX(NULLIF(p.name,'')),MAX(s.product_name),''),SUM(s.ordered_units),SUM(s.revenue),pc.unit_cost_cny,pc.weight_kg,COALESCE((SELECT SUM(f.amount)FROM finance_transactions f WHERE f.sku=s.sku AND substr(f.operation_date,1,10)BETWEEN ?1 AND ?2),0),COALESCE((SELECT COUNT(*)FROM finance_transactions f WHERE f.sku=s.sku AND substr(f.operation_date,1,10)BETWEEN ?1 AND ?2),0),COALESCE(MAX(p.image_url),''),COALESCE(pc.first_mile_cost_cny,pc.first_mile_cost),pc.length_cm,pc.width_cm,pc.height_cm,COALESCE(pc.note,'') FROM sales_daily s LEFT JOIN products p ON p.sku=s.sku LEFT JOIN product_costs pc ON pc.sku=s.sku WHERE s.day BETWEEN ?1 AND ?2 GROUP BY s.sku HAVING SUM(s.ordered_units)>0 ORDER BY SUM(s.revenue)DESC").map_err(|e|e.to_string())?;
     let base = q
         .query_map(params![range.from, range.to], |r| {
             Ok((
@@ -7795,6 +7801,9 @@ fn cross_border_report_blocking(
                 r.get::<_, Option<f64>>(6)?,
                 r.get::<_, f64>(7)?,
                 r.get::<_, i64>(8)?,
+                r.get::<_, String>(9)?, r.get::<_, Option<f64>>(10)?,
+                r.get::<_, Option<f64>>(11)?, r.get::<_, Option<f64>>(12)?,
+                r.get::<_, Option<f64>>(13)?, r.get::<_, String>(14)?,
             ))
         })
         .map_err(|e| e.to_string())?
@@ -7817,6 +7826,7 @@ fn cross_border_report_blocking(
         weight,
         finance_net,
         finance_count,
+        image_url, first_mile_cost, length_cm, width_cm, height_cm, note,
     ) in base
     {
         let selling_rub = revenue / units as f64;
@@ -7852,6 +7862,7 @@ fn cross_border_report_blocking(
         rfbs += fulf.2;
         whd += fulf.3;
         rows.push(CrossBorderProfitRow {
+            image_url, first_mile_cost, length_cm, width_cm, height_cm, note,
             sku,
             offer_id,
             product_name,

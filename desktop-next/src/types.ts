@@ -772,6 +772,12 @@ export interface CrossBorderReport {
     offerId: string;
     productName: string;
     units: number;
+    imageUrl: string;
+    firstMileCost: number | null;
+    lengthCm: number | null;
+    widthCm: number | null;
+    heightCm: number | null;
+    note: string;
     fulfillmentOrders: number;
     fbpOrders: number;
     rfbsOrders: number;
