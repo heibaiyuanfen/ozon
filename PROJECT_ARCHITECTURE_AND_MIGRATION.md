@@ -3158,3 +3158,6 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 - 13 日正式版已覆盖并启动，确认内嵌页面、图片列与编辑按钮。未实测编辑保存。
 - 14 日合并 bc0cdeb 后 cargo check --locked、Rust 测试（282 通过、11 忽略）、OGR 测试（5 通过）和 pnpm build 通过。两次均使用 desktop-next/scripts/build-tauri-release.cmd 构建并校验根目录 EXE 的大小、修改时间和 SHA-256。
 - 14 日正式版 38,026,240 字节，SHA-256 为 29647578C02122E78001A1F7D99F7AC8AAC6B94CAD82FEBBADCC20A6142180C5。已启动并确认 tauri.localhost 加载，桌面验收中止，OGR 页面未实测。
+
+### 2026-12-15 OGR 退货物流
+ogrModel.ts / OgrPage.tsx：保留平台原始预算，manualReturns 未设时预算为零才使用逐笔口径。调整额为可售退货物流估算减已含预算（平台模式为零），另加 extraReturn 按可售退货件数分摊。旧方案需检查逆向运费中混入的整备费。6 项 Node 测试、5 项 Rust 利润测试、正式构建通过，根启动器已覆盖，SHA256 1AEDB3121A1A265990FEE2F808BAFEBB1514C44CBFB01EDFEA09BD13FCAEEAFA。Excel 示例两种模式所得税前 80299 / 77745 元。

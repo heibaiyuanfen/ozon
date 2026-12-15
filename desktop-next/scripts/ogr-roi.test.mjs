@@ -3,10 +3,19 @@ import test from 'node:test'
 import {calculate, modes, sample} from '../src/ogrModel.ts'
 
 function run(fields={}) {
-  const r=calculate({sku:'sample',tax:modes[0],fields:{...sample,...fields}})
+  const r=calculate({sku:'sample',tax:modes[0],fields:{...sample,extraReturn:14.38,...fields}})
   assert.equal(r.error,null)
   return r
 }
+test('replace return budget once and keep separate costs',()=>{
+ const calc=(manualReturns,fields={})=>calculate({sku:'x',tax:modes[0],manualReturns,fields:{...sample,...fields}})
+ assert.equal(calc().returned,0)
+ assert.equal(calc(true).current.before,77745)
+ assert.equal(calc(false).current.before,80299)
+ assert.equal(calc(true,{loss:0}).returned,-.44)
+ assert.equal(calc(false,{extraReturn:1}).current.before,79999)
+ assert.equal(calc(undefined,{handling:0}).current.before,77745)
+})
 test('seller advances purchase and domestic freight for sold and damaged units',()=>{
   const r=run()
   assert.equal(r.current.before,75985)
@@ -29,7 +38,7 @@ test('purchase addback includes destroyed units, invoice comparisons stay separa
 test('loss, adjustments and small taxpayer threshold',()=>{
   assert.equal(run({buy:100}).current.income,0)
   assert.equal(run({adjustment:100,reduction:50}).current.income,3801.75)
-  const q=quarter=>calculate({sku:'test',tax:modes[1],fields:{...sample,quarter,taxBase:50.5}})
+  const q=quarter=>calculate({sku:'test',tax:modes[1],fields:{...sample,extraReturn:14.38,quarter,taxBase:50.5}})
   assert.equal(q(299999).current.income,3799.25)
   assert.equal(q(300000).current.income,3699.25)
 })
@@ -43,3 +52,4 @@ test('settlement charges change profit only, zero advances have no ROI',()=>{
   assert.ok(r.total<run().total)
   assert.equal(run({buy:0,local:0}).roi,null)
 })
+

@@ -266,6 +266,33 @@ export function OgrPage({ shop }: { shop: string }) {
               <button onClick={() => ask("")}>取消</button>
             </p>
           )}
+          <p>
+            退货物流　
+            <select
+              aria-label="退货物流核算"
+              value={
+                (plan.manualReturns ?? plan.fields.handling === 0)
+                  ? "manual"
+                  : "budget"
+              }
+              onChange={(e) =>
+                change({ manualReturns: e.target.value === "manual" })
+              }
+            >
+              <option value="budget">平台预算</option>
+              <option value="manual">逐笔替换预算</option>
+            </select>
+            {r && (
+              <>
+                　已含预算 {yuan(plan.fields.handling)}，采用物流费{" "}
+                {yuan(r.logistics)} / 成交件，另计差额及额外费用{" "}
+                {yuan(r.returned)}
+              </>
+            )}
+          </p>
+          <small>
+            平台预算模式不再叠加正逆向运费。逐笔模式先冲回预算，再按可售退货件数计算双程净运费。额外费用仅填未覆盖的整备等支出。损坏处置和取消费用也请剔除重复部分。旧方案预算为零时默认逐笔。
+          </small>
           <div className={edit ? "ogrSplit" : ""}>
             {edit && (
               <div className="ogrEdit">
@@ -316,6 +343,12 @@ export function OgrPage({ shop }: { shop: string }) {
                           {label}
                           <input
                             type="number"
+                            disabled={
+                              ["out", "back"].includes(k) &&
+                              !(
+                                plan.manualReturns ?? plan.fields.handling === 0
+                              )
+                            }
                             step="any"
                             value={
                               (
@@ -395,9 +428,9 @@ export function OgrPage({ shop }: { shop: string }) {
                           ],
                           ["广告", r.ad],
                           ["取消损失", r.cancel],
-                          ["可售退货", r.returned],
+                          ["退货物流差额及额外费", r.returned],
                           ["损坏净损失", r.damage],
-                          ["异常合计（已扣）", r.loss],
+                          ["异常净调整（已计入）", r.loss],
                           ["国内增值税前利润", r.pre],
                           ["国内增值税影响", r.tax],
                           ["企业所得税前利润", r.beforeIncome],

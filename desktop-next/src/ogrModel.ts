@@ -25,7 +25,7 @@ export const groups = [
       vat: "俄罗斯增值税 %",
       delivery: "配送给买家",
       payment: "收款费率 %",
-      handling: "退货处理",
+      handling: "平台退货预算 / 成交件",
       gap: "报价尾差",
     },
   ],
@@ -37,7 +37,8 @@ export const groups = [
       returned: "可售退货占异常 %",
       cancelCost: "每件取消净费",
       out: "退货未退配送费",
-      back: "逆向及整备费",
+      back: "逐笔逆向运费",
+      extraReturn: "预算外额外费用 / 可售退货件",
       cross: "损坏跨境费（可空）",
       scrap: "损坏处置及物流",
       refund: "每件损坏赔偿",
@@ -69,6 +70,7 @@ export const groups = [
   ],
 ] as const;
 export const incomeDefaults = {
+  extraReturn: 0,
   incomeRate: 5,
   deductible: 100,
   adjustment: 0,
@@ -116,6 +118,7 @@ export const sample = {
   special: null,
 };
 export type Plan = {
+  manualReturns?: boolean;
   id: string;
   sku: string;
   tax: string;
@@ -183,8 +186,11 @@ export function calculate(plan: Plan) {
     ad = v.adOverride ?? round((v.price * v.ads) / 100);
   const ratio = v.loss / (100 - v.loss),
     damaged = (ratio * (100 - v.cancel - v.returned)) / 100;
+  const frequency = (ratio * v.returned) / 100;
+  const manual = plan.manualReturns ?? v.handling === 0;
+  const logistics = manual ? frequency * (v.out + v.back) : v.handling;
   const cancel = ((ratio * v.cancel) / 100) * v.cancelCost,
-    returned = ((ratio * v.returned) / 100) * (v.out + v.back);
+    returned = logistics - v.handling + frequency * v.extraReturn;
   const base = v.buy + v.pack + v.local,
     damage = damaged * (base + (v.cross ?? cross) + v.scrap - v.refund);
   const loss = cancel + returned + damage,
@@ -248,6 +254,8 @@ export function calculate(plan: Plan) {
     ad,
     cancel,
     returned,
+    manual,
+    logistics,
     damage,
     loss,
     cost,
