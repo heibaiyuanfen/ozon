@@ -260,7 +260,7 @@ function Sidebar({
   const groups: Array<{ id: string; label: string; icon: typeof LayoutDashboard; items: Array<[PageKey, string, typeof LayoutDashboard]> }> = [
     { id: "operations", label: "经营管理", icon: LayoutDashboard, items: [["dashboard", "经营总览", LayoutDashboard], ["daily_tasks", "每日任务", ListTodo], ["procurement_board", "采购履约看板", LayoutDashboard], ["purchase_orders", "采购单添加", FilePlus2], ["contracts", "采购合同", FileText], ["orders", "订单中心", ShoppingBag], ["products", "商品中心", Box], ["fbs", "FBS 管理", Truck]] },
     { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_attribution", "系列广告归因", GitBranch], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch], ["differentiation", "亚马逊差异化选品", Target], ["ai", "AI 分析", BrainCircuit]] },
-    { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["ogr_profit", "OGR 利润测算", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
+    { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
     { id: "inventory", label: "库存与供应链", icon: PackageSearch, items: [["inventory", "库存管理", PackageSearch], ["delivery_fee_query", "基础配送费查询", BadgeRussianRuble], ["freight_quotes", "物流询价配货表", Truck], ["packing", "补货装箱", FileText], ["supply", "约仓计划", Truck]] },
     { id: "cross", label: "跨境运营", icon: Truck, items: [...(ProductTransferPage ? [["product_transfer", "商品搬家", Store] as [PageKey, string, typeof Store]] : []), ["purchase_tracking", "采购跟踪", PackageSearch], ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
     { id: "data", label: "数据与协作", icon: Database, items: [["mind_map", "可视化报告", Network], ["sync", "数据同步", RefreshCw], ["feishu", "飞书协作", Database], ["migration", "数据迁移", Database]] },
@@ -2026,6 +2026,7 @@ export function App() {
     window.addEventListener("create-ad-experiment", open);
     return () => window.removeEventListener("create-ad-experiment", open);
   }, []);
+  const [ogrMode,setOgrMode] = useState(false);
   const [page, setPage] = useState<PageKey>("dashboard"),
     [workspace, setWorkspace] = useState<Workspace>("ozon"),
     [sidebarCollapsed, setSidebarCollapsed] = useState(false),
@@ -2289,7 +2290,11 @@ export function App() {
             {page === "growth_center" && <GrowthCenterPage key={activeShop?.id} range={range} currency={currency} shopName={activeShop?.name || "当前店铺"} crossBorder={activeShop?.kind === "cross_border"} shopId={activeShop?.id || ""} />}{" "}
             {page === "product_analysis" && <ProductAnalysisPage currency={currency} shopId={activeShop?.id || ""} />}{" "}
             {page === "local_selection" && <LocalSelectionPage />}
-            {(page === "new_product_profit" || (page === "freight_quotes" && keepProfitDraft)) && <div hidden={page !== "new_product_profit"}><NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} onFreightQuote={product=>{setKeepProfitDraft(true);setFreightQuoteProduct(product);setPage("freight_quotes");}} /></div>}
+            {page === "new_product_profit" && <nav className="profit-switch">
+              <button aria-pressed={!ogrMode} onClick={()=>setOgrMode(false)}>本土新品利润测算</button>
+              <button aria-pressed={ogrMode} onClick={()=>setOgrMode(true)}>OGR 利润测算</button>
+            </nav>}
+            {(page === "new_product_profit" || (page === "freight_quotes" && keepProfitDraft)) && <div hidden={page !== "new_product_profit" || ogrMode}><NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} onFreightQuote={product=>{setKeepProfitDraft(true);setFreightQuoteProduct(product);setPage("freight_quotes");}} /></div>}
             {page === "selection_library" && <SelectionLibraryPage key={activeShop?.id} shopId={activeShop?.id || ""} />}{" "}
             {page === "competitor_shop" && <CompetitorShopPage key={activeShop?.id} />}{" "}
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
@@ -2316,7 +2321,7 @@ export function App() {
             )}{" "}
             {page === "supply" && <SupplyPage />}{" "}
             {page === "product_transfer" && ProductTransferPage && <Suspense fallback={null}><ProductTransferPage shops={shops} /></Suspense>}
-            {page === "ogr_profit" && activeShop && <OgrPage key={activeShop.id} shop={String(activeShop.id)} />}
+            {page === "new_product_profit" && ogrMode && activeShop && <OgrPage key={activeShop.id} shop={String(activeShop.id)} />}
             {page === "delivery_fee_query" && <DeliveryFeeQueryPage key={activeShop?.id} />}{" "}
             {page === "packing" && <PackingDocumentsPage inventory={inventoryRows} shopName={activeShop?.name || "当前店铺"} />}{" "}
             {page === "sync" && <SyncPage range={range} />}{" "}

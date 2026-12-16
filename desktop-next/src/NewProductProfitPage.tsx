@@ -1,3 +1,5 @@
+import { readOgrBook } from "./OgrBatchPage";
+import type { Item } from "./ogrBatch";
 import type { FreightQuoteItem } from "./FreightQuotePage";
 import { useState } from "react";
 import { FileInput, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
@@ -33,7 +35,7 @@ const fields = {
   cartonWidth: ["外箱宽 cm", ""],
   cartonHeight: ["外箱高 cm", ""],
   cartonTare: ["空箱重 kg", "1"],
-  cartonWeight: ["整箱毛重手填 kg（选填）", ""],
+  cartonWeight: ["整箱毛重 kg", ""],
   shippingQuote: ["头程报价 USD/kg", "2"],
   usdRate: ["美元汇率 ₽/USD", "93.8"],
 } as const;
@@ -138,6 +140,19 @@ function format(value: number | null, unit: string) {
 
 export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId: string; range: DateRange; onFreightQuote: (item:FreightQuoteItem)=>void }) {
   const storageKey = "ozon:new-product-profit:" + shopId;
+  const [ogrRows, setOgrRows] = useState<Item[] | null>(null);
+  function importOgr(o:Item){
+    if(!o.sku.trim() || !(+o.price>0 && +o.fx>0) || !o.buy.trim() || +o.buy<0){
+      setMessage("请先核对 OGR 的 SKU、售价、汇率和采购成本。");return;
+    }
+    openRecord();
+    setProduct({...emptyProduct,name:[o.sku,o.name].filter(Boolean).join(" · ")});
+    setInput({...defaults,price:String(Number((+o.price * +o.fx).toFixed(2))),cost:String(Number((+o.buy + +o.freight).toFixed(6))),
+      cnyRate:o.fx,length:o.length,width:o.width,height:o.height,weight:o.kg,count:o.units,
+      cartonLength:o.cl,cartonWidth:o.cw,cartonHeight:o.ch,ad:o.ads,commission:o.localFee||""});
+    setMessage("已新建本土草稿，采购成本含国内运费。请核对本土佣金、头程与运营费率。OGR 后续修改需重新导入。");
+    setOgrRows(null);
+  }
   const [stored] = useState(() => {
     try {
       const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
@@ -155,6 +170,7 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
   const [records, setRecords] = useState(stored.records);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState<Input>(defaults);
+  const [editingWeight, setEditingWeight] = useState(false);
   const [autoDelivery, setAutoDelivery] = useState(true);
   const [product, setProduct] = useState<Product>(emptyProduct);
   const [message, setMessage] = useState(stored.readable ? "" : "无法读取已保存的测算记录。");
@@ -315,9 +331,12 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
   ];
 
   return <div className="local-selection new-product-profit">
-    <header className="page-header compact"><div><h1>新品利润测算</h1>
+    <header className="page-header compact"><div><h1>本土新品利润测算</h1>
       <p>宜智测算口径 · 单件利润、回款与投入回报</p></div>
       <div className="profit-actions">
+        <button className="profit-button" onClick={async()=>{try{
+          const b=await readOgrBook("ogr.batch.1."+shopId);setOgrRows(b.rows);setMessage("");
+        }catch{setMessage("读取当前店铺的 OGR 分票商品失败。")}}}><FileInput/>从 OGR 导入</button>
         <button type="button" className="profit-button" onClick={() => openRecord()}><Plus aria-hidden="true" />新增</button>
         <button type="button" className="profit-button" disabled={loadingOrder || catalogBusy}
           onClick={() => void openPurchaseOrders()}><FileInput aria-hidden="true" />从采购单载入</button>
@@ -349,6 +368,15 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
         onClick={() => { if (catalogItem) void importCatalogItem(catalogItem); }}>带入新测算</button>
       <button type="button" className="profit-button" disabled={catalogBusy} onClick={() => setCatalog(null)}>取消</button>
       <p>导入会建立一条新测算，请先保存当前编辑。</p>
+    </section>}
+    {ogrRows && <section className="card local-selection-settings">
+      <strong>当前店铺 · OGR 分票商品</strong>
+      <p>导入会替换未保存的输入，已保存的方案保留。售价按商品汇率换算，采购成本含国内运费。</p>
+      <select value="" aria-label="选择 OGR 商品" onChange={e=>{if(e.target.value)importOgr(ogrRows[Number(e.target.value)])}}>
+        <option value="">{ogrRows.length?"选择票号和商品以新建本土测算":"暂无分票商品"}</option>
+        {ogrRows.map((o,i)=><option key={o.id} value={i}>{o.ticket} 票 · {o.sku} · {o.name} · ¥{o.price} → ₽{(+o.price * +o.fx).toFixed(2)}</option>)}
+      </select>
+      <button className="profit-button" onClick={()=>setOgrRows(null)}>取消</button>
     </section>}
     {orders !== null && <section className="card local-selection-settings" aria-label="从采购单载入">
       <label>采购单<select value={orderId} disabled={loadingOrder}
@@ -395,12 +423,26 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     {groups.map(([title, keys]) => <section className="card local-selection-settings" key={title}>
       <h2 style={{ flexBasis: "100%", margin: 0 }}>{title}</h2>
       {keys.map(key => <label key={key}>{fields[key][0]}<input type="number" min="0" step="any"
-        value={key === "baseDelivery" && autoDelivery ? r.quotedDelivery ?? "" : input[key]}
+        onFocus={key === "cartonWeight" ? () => setEditingWeight(true) : undefined}
+        onBlur={key === "cartonWeight" ? () => setEditingWeight(false) : undefined}
+        placeholder={key === "cartonWeight" ? (r.cartonWeight === null ? "待补规格" : String(Number(r.cartonWeight.toFixed(6)))) : undefined}
+        value={key === "baseDelivery" && autoDelivery ? r.quotedDelivery ?? ""
+          : key === "cartonWeight" && !input.cartonWeight.trim() && !editingWeight && r.cartonWeight !== null
+            ? Number(r.cartonWeight.toFixed(6)) : input[key]}
         onChange={event => {
           const value = event.target.value;
           if (key === "baseDelivery") setAutoDelivery(false);
           setInput(current => ({ ...current, [key]: value }));
-        }} /></label>)}
+        }} />
+        {key === "cartonWeight" && <small style={{color: input.cartonWeight.trim() ? "#965000" : "#176751"}}>
+          {input.cartonWeight.trim() ? (r.cartonWeight === null ? "请填写有效毛重" : "手动指定") : "自动计算"}
+        </small>}
+      </label>)}
+      {keys.includes("cartonWeight") && <div style={{flexBasis:"100%"}}>
+        {input.cartonWeight.trim()
+          ? <button type="button" className="profit-button" onClick={() => setInput(current => ({...current, cartonWeight:""}))}><RotateCcw aria-hidden="true" />恢复自动计算</button>
+          : "整箱毛重 = 包装重 × 每箱件数 + 空箱重。可直接输入实称毛重，清空后恢复自动计算。"}
+      </div>}
       {keys.includes("cost") && <label>采购价 ₽<input readOnly value={format(r.purchase, "₽")} /></label>}
       {keys.includes("shippingQuote") && <label>单件头程 ₽<input readOnly value={format(r.shipping, "₽")} /></label>}
       {keys.includes("baseDelivery") && <div>

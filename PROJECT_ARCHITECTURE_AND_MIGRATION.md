@@ -3161,3 +3161,6 @@ Rust 检查、WB 测试（8 通过、2 跳过）和正式 TypeScript、Vite、Re
 
 ### 2026-12-15 OGR 退货物流
 ogrModel.ts / OgrPage.tsx：保留平台原始预算，manualReturns 未设时预算为零才使用逐笔口径。调整额为可售退货物流估算减已含预算（平台模式为零），另加 extraReturn 按可售退货件数分摊。旧方案需检查逆向运费中混入的整备费。6 项 Node 测试、5 项 Rust 利润测试、正式构建通过，根启动器已覆盖，SHA256 1AEDB3121A1A265990FEE2F808BAFEBB1514C44CBFB01EDFEA09BD13FCAEEAFA。Excel 示例两种模式所得税前 80299 / 77745 元。
+
+### 2026-12-16 新品利润测算
+OGR 分票与本土页面独立，按票分摊，按店铺导入本土新草稿。整箱毛重自动显示，保留手动优先、清空恢复。OGR 测试、cargo check --locked、cargo test --locked profit、pnpm build、重量样例（21 kg、7.88 ₽，手动及清空联动）通过。scripts/build-tauri-release.cmd 构建并覆盖根目录 EXE，长度、时间、SHA256 一致（9DB1B3F4D14FE56C767E845019E704778E571D2534204241A320C545B4D120F3）。正式程序 tauri.localhost 已见本土毛重自动标记和 OGR 商品列表，未改动用户表单。

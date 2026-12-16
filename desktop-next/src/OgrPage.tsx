@@ -23,7 +23,20 @@ const example = (): Plan => ({
   tax: modes[0],
   fields: { ...sample },
 });
+import { Batch } from "./OgrBatchPage";
 export function OgrPage({ shop }: { shop: string }) {
+  const [batch, toggle] = useState(true);
+  return (
+    <div className="ogr">
+      <div>
+        <button onClick={() => toggle(true)}>OGR 分票测算</button>{" "}
+        <button onClick={() => toggle(false)}>单品方案与税费</button>
+      </div>
+      {batch ? <Batch shop={shop} /> : <Plans shop={shop} />}
+    </div>
+  );
+}
+function Plans({ shop }: { shop: string }) {
   const key = "ogr.plans.v1." + shop;
   const [saved, setSaved] = useState<{
     plans: Plan[];

@@ -14631,6 +14631,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ogr_sheet,
             ad_adjustment_journal::list_ad_adjustments,
             ad_adjustment_journal::save_ad_adjustment,
             ad_adjustment_journal::save_ad_adjustment_remark,
@@ -14908,3 +14909,9 @@ pub fn run() {
         .expect("failed to run app")
 }
 
+
+#[tauri::command]
+fn ogr_sheet(state: State<'_, AppState>) -> Result<Vec<Vec<String>>, String> {
+    let file = fs::File::open(state.data_dir.join("ogr-products.json")).map_err(|e| e.to_string())?;
+    serde_json::from_reader(file).map_err(|e| e.to_string())
+}
