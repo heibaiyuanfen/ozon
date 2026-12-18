@@ -26,7 +26,6 @@ import {
   BadgePercent,
   BadgeRussianRuble,
   Box,
-  BrainCircuit,
   CalendarDays,
   CircleAlert,
   ChevronDown,
@@ -35,7 +34,6 @@ import {
   Download,
   FileText,
   FilePlus2,
-  GitBranch,
   LayoutDashboard,
   Link2,
   ListTodo,
@@ -92,7 +90,6 @@ import {
   ShopsPage,
 } from "./Phase2Pages";
 import {
-  AiPage,
   clearReportCache,
   CompetitorsPage,
   FbsPage,
@@ -106,7 +103,6 @@ import {
 import { AdvertisingSeriesPanel } from "./AdvertisingSeriesPanel";
 import { ProductInsights } from "./ProductInsights";
 import { LocalWeeklyReportPage } from "./LocalWeeklyReportPage";
-import { ProductDifferentiationPage } from "./ProductDifferentiationPage";
 import { NewProductProfitPage } from "./NewProductProfitPage";
 import { LocalSelectionPage } from "./LocalSelectionPage";
 import { SelectionLibraryPage } from "./SelectionLibraryPage";
@@ -117,7 +113,6 @@ import { AdExperimentCenter, type ExperimentSeed } from "./AdExperimentCenter";
 import { MindMapPage } from "./MindMapPage";
 import { MercadoLibrePage } from "./MercadoLibrePage";
 import { DailyTaskCenter } from "./DailyTaskCenter";
-import { AdAttributionPage } from "./AdAttributionPage";
 import { PurchaseContractPage } from "./PurchaseContractPage";
 import { ProcurementBoard } from "./ProcurementBoard";
 import { PurchaseTrackingPage } from "./PurchaseTrackingPage";
@@ -259,7 +254,7 @@ function Sidebar({
 }) {
   const groups: Array<{ id: string; label: string; icon: typeof LayoutDashboard; items: Array<[PageKey, string, typeof LayoutDashboard]> }> = [
     { id: "operations", label: "经营管理", icon: LayoutDashboard, items: [["dashboard", "经营总览", LayoutDashboard], ["daily_tasks", "每日任务", ListTodo], ["procurement_board", "采购履约看板", LayoutDashboard], ["purchase_orders", "采购单添加", FilePlus2], ["contracts", "采购合同", FileText], ["orders", "订单中心", ShoppingBag], ["products", "商品中心", Box], ["fbs", "FBS 管理", Truck]] },
-    { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_attribution", "系列广告归因", GitBranch], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch], ["differentiation", "亚马逊差异化选品", Target], ["ai", "AI 分析", BrainCircuit]] },
+    { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch]] },
     { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
     { id: "inventory", label: "库存与供应链", icon: PackageSearch, items: [["inventory", "库存管理", PackageSearch], ["delivery_fee_query", "基础配送费查询", BadgeRussianRuble], ["freight_quotes", "物流询价配货表", Truck], ["packing", "补货装箱", FileText], ["supply", "约仓计划", Truck]] },
     { id: "cross", label: "跨境运营", icon: Truck, items: [...(ProductTransferPage ? [["product_transfer", "商品搬家", Store] as [PageKey, string, typeof Store]] : []), ["purchase_tracking", "采购跟踪", PackageSearch], ["cross_border_ops", "俄罗斯跨境经营", Truck], ["listing", "产品台账", PackageSearch]] },
@@ -2286,7 +2281,6 @@ export function App() {
               />
             )}{" "}
             {page === "price_intelligence" && <PriceIntelligencePage key={activeShop?.id} shops={shops} activeShop={activeShop} onSelectShop={changeShop} />}{" "}
-            {page === "ai" && <AiPage range={range} />}{" "}
             {page === "growth_center" && <GrowthCenterPage key={activeShop?.id} range={range} currency={currency} shopName={activeShop?.name || "当前店铺"} crossBorder={activeShop?.kind === "cross_border"} shopId={activeShop?.id || ""} />}{" "}
             {page === "product_analysis" && <ProductAnalysisPage currency={currency} shopId={activeShop?.id || ""} />}{" "}
             {page === "local_selection" && <LocalSelectionPage />}
@@ -2298,7 +2292,6 @@ export function App() {
             {page === "selection_library" && <SelectionLibraryPage key={activeShop?.id} shopId={activeShop?.id || ""} />}{" "}
             {page === "competitor_shop" && <CompetitorShopPage key={activeShop?.id} />}{" "}
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
-            {page === "ad_attribution" && <AdAttributionPage key={activeShop?.id} />}
             {page === "daily_tasks" && <DailyTaskCenter key={activeShop?.id} />}
             {page === "contracts" && <PurchaseContractPage />}
             {page === "procurement_board" && <ProcurementBoard key={activeShop?.id} shopId={activeShop?.id || ""} />}{page === "purchase_orders" && <PurchaseOrderPage />}
@@ -2336,7 +2329,6 @@ export function App() {
             {page === "competitors" && (
               <CompetitorsPage key={activeShop?.id} />
             )}{" "}
-            {page === "differentiation" && <ProductDifferentiationPage />}{" "}
             {page === "shops" && (
               <ShopsPage
                 shops={shops}

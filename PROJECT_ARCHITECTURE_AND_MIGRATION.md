@@ -3164,3 +3164,4 @@ ogrModel.ts / OgrPage.tsx：保留平台原始预算，manualReturns 未设时�
 
 ### 2026-12-16 新品利润测算
 OGR 分票与本土页面独立，按票分摊，按店铺导入本土新草稿。整箱毛重自动显示，保留手动优先、清空恢复。OGR 测试、cargo check --locked、cargo test --locked profit、pnpm build、重量样例（21 kg、7.88 ₽，手动及清空联动）通过。scripts/build-tauri-release.cmd 构建并覆盖根目录 EXE，长度、时间、SHA256 一致（9DB1B3F4D14FE56C767E845019E704778E571D2534204241A320C545B4D120F3）。正式程序 tauri.localhost 已见本土毛重自动标记和 OGR 商品列表，未改动用户表单。
+2026-12-18 移除营销菜单与页面路由中的系列广告归因、亚马逊差异化选品、AI 分析。保留数据。cargo check --locked、cargo test --locked advertising、pnpm build、build-tauri-release.cmd 完成，覆盖根目录启动器，时间、大小和 SHA256 一致。正式版 tauri.localhost 展开营销菜单，三项已移除，实验中心与竞品跟踪仍可见。
