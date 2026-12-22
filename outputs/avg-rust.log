@@ -1,0 +1,47 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+   Compiling ring v0.17.14
+   Compiling vswhom-sys v0.1.3
+   Compiling libsqlite3-sys v0.30.1
+   Compiling rustls v0.23.43
+   Compiling vswhom v0.1.0
+   Compiling embed-resource v3.0.11
+    Checking rusqlite v0.32.1
+   Compiling tauri-winres v0.3.6
+   Compiling tauri-build v2.6.3
+    Checking rustls-webpki v0.103.15
+   Compiling tauri v2.11.5
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Checking ureq v2.12.1
+   Compiling ureq v3.4.0
+   Compiling tauri-plugin-opener v2.5.4
+   Compiling auto_generate_cdp v0.4.6
+   Compiling headless_chrome v1.0.22
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 51.55s
+   Compiling vswhom-sys v0.1.3
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.30.1
+   Compiling vswhom v0.1.0
+   Compiling embed-resource v3.0.11
+   Compiling rusqlite v0.32.1
+   Compiling tauri-winres v0.3.6
+   Compiling tauri-build v2.6.3
+   Compiling rustls-webpki v0.103.15
+   Compiling rustls v0.23.43
+   Compiling tauri v2.11.5
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+   Compiling tauri-plugin-opener v2.5.4
+   Compiling ureq v2.12.1
+   Compiling ureq v3.4.0
+   Compiling auto_generate_cdp v0.4.6
+   Compiling headless_chrome v1.0.22
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 00s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 1 test
+test local_profit_detail::payout_tests::allocated_fee_matches_store_total_with_negative_unallocated ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 293 filtered out; finished in 0.00s
+

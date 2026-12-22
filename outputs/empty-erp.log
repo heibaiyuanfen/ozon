@@ -1,0 +1,329 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `scripts\build-frontend.cmd`
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 4617 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.55 kB │ gzip:   0.32 kB
+dist/assets/index-DvxY4v5f.css                          240.46 kB │ gzip:  47.07 kB
+dist/assets/channel-C-n4zD_4.js                           0.12 kB │ gzip:   0.13 kB
+dist/assets/init-Gi6I4Gst.js                              0.15 kB │ gzip:   0.13 kB
+dist/assets/chunk-2Q5K7J3B-Bxq2G1Kk.js                    0.19 kB │ gzip:   0.16 kB
+dist/assets/chunk-JWPE2WC7-ccugAgot.js                    0.23 kB │ gzip:   0.17 kB
+dist/assets/chunk-XXDRQBXY-CW0dR8Ev.js                    0.23 kB │ gzip:   0.20 kB
+dist/assets/chunk-5VM5RSS4-Ds973Kd7.js                    0.37 kB │ gzip:   0.27 kB
+dist/assets/stateDiagram-v2-MP3YSRHH-DHVHzUfK.js          0.49 kB │ gzip:   0.33 kB
+dist/assets/chunk-POPQ4Y6H-Css7x5Pi.js                    0.51 kB │ gzip:   0.36 kB
+dist/assets/classDiagram-ZZMXUADV-Bjb6IdbR.js             0.53 kB │ gzip:   0.35 kB
+dist/assets/classDiagram-v2-VYDZK3BY-Bjb6IdbR.js          0.53 kB │ gzip:   0.35 kB
+dist/assets/swimlanesDiagram-VR7AAH4N-DCBt7CkO.js         0.61 kB │ gzip:   0.40 kB
+dist/assets/infoDiagram-27XIBGKW-ylLjgCL2.js              0.65 kB │ gzip:   0.44 kB
+dist/assets/sizeCapture-INFHLROL-CVyCCk4Q.js              1.00 kB │ gzip:   0.56 kB
+dist/assets/ordinal-Cboi1Yqb.js                           1.19 kB │ gzip:   0.57 kB
+dist/assets/railroadDiagram-O6MQD6OU-Bar9KQYV.js          1.67 kB │ gzip:   0.79 kB
+dist/assets/abnfDiagram-VCTEODGH-Cc7jnYdQ.js              1.87 kB │ gzip:   0.92 kB
+dist/assets/chunk-F27PBJKO-BC0-3Kod.js                    1.88 kB │ gzip:   0.83 kB
+dist/assets/pegDiagram-XKGWAZYB-C6E69QL7.js               2.02 kB │ gzip:   0.96 kB
+dist/assets/ebnfDiagram-PWID7BFC-DQ9hKg29.js              2.07 kB │ gzip:   0.91 kB
+dist/assets/arc-CLb0kfBg.js                               3.44 kB │ gzip:   1.49 kB
+dist/assets/diagram-Z3DM3KII-R6rPV-_s.js                  4.28 kB │ gzip:   1.87 kB
+dist/assets/defaultLocale-DX6XiGOO.js                     4.69 kB │ gzip:   2.18 kB
+dist/assets/linear-Cfo-9znV.js                            5.66 kB │ gzip:   2.31 kB
+dist/assets/diagram-UQ7AKVKN-BrYCC2SD.js                  6.14 kB │ gzip:   2.66 kB
+dist/assets/pieDiagram-E7YTZNPT-BprdDbZg.js               6.36 kB │ gzip:   2.66 kB
+dist/assets/diagram-S7CK7UJ4-CTwXwff4.js                  8.28 kB │ gzip:   3.71 kB
+dist/assets/cynefinDiagram-5FMLGOSQ-BlaiFLSb.js          10.16 kB │ gzip:   3.67 kB
+dist/assets/stateDiagram-D77RDMKH-DAPLA9Bw.js            10.43 kB │ gzip:   3.66 kB
+dist/assets/dagre-GXQ25YYZ-D2Ol5lOj.js                   10.74 kB │ gzip:   4.07 kB
+dist/assets/diagram-VSXAHHWV-CKBxYaG4.js                 10.78 kB │ gzip:   4.17 kB
+dist/assets/chunk-SVP7TREG-DkQ-eqwp.js                   15.74 kB │ gzip:   4.41 kB
+dist/assets/diagram-VX7I27RA-K83TmxYx.js                 16.02 kB │ gzip:   5.73 kB
+dist/assets/ishikawaDiagram-5VMMS53U-DuOboJGI.js         17.53 kB │ gzip:   6.68 kB
+dist/assets/kanban-definition-UXKFOSKX-CZmigcIA.js       20.36 kB │ gzip:   7.24 kB
+dist/assets/mindmap-definition-YA3MSWOX-C5ZL-CbJ.js      23.24 kB │ gzip:   7.86 kB
+dist/assets/sankeyDiagram-P5KCCOFB-Cv5fDGGE.js           23.26 kB │ gzip:   8.60 kB
+dist/assets/journeyDiagram-3NMN7TZE--xsGF2pr.js          23.64 kB │ gzip:   8.38 kB
+dist/assets/wardleyDiagram-VM6X3IG4-Bk0lqiC3.js          25.57 kB │ gzip:   6.83 kB
+dist/assets/gitGraphDiagram-WWUBYQGX-DVjM4OCk.js         29.48 kB │ gzip:   8.73 kB
+dist/assets/erDiagram-RLTQ6QDP-CXyoAlon.js               30.85 kB │ gzip:  10.63 kB
+dist/assets/timeline-definition-24CTP7MA-t0SMe3SA.js     30.89 kB │ gzip:  10.19 kB
+dist/assets/requirementDiagram-BXWQKSXE-BjOpVoyO.js      31.06 kB │ gzip:   9.77 kB
+dist/assets/quadrantDiagram-AXDQQJYC-BkVfZqqs.js         34.07 kB │ gzip:  10.01 kB
+dist/assets/layout-BPG1B2TY.js                           35.44 kB │ gzip:  12.75 kB
+dist/assets/chunk-IMKFNOWR-CD_ZsH5W.js                   38.11 kB │ gzip:  12.53 kB
+dist/assets/blockDiagram-I7D4REHJ-D8rxoZZF.js            41.82 kB │ gzip:  13.62 kB
+dist/assets/vennDiagram-4TSXK5OY-B20Mg2kr.js             42.03 kB │ gzip:  15.73 kB
+dist/assets/xychartDiagram-S5SC5T6Z-DzW7sIm3.js          44.57 kB │ gzip:  12.64 kB
+dist/assets/chunk-TICWLB2K-hIOd-x4D.js                   49.21 kB │ gzip:  15.76 kB
+dist/assets/flowDiagram-HODETNUW-ClZ4DFwY.js             61.88 kB │ gzip:  19.88 kB
+dist/assets/c4Diagram-7LVT6UL2-_iwB_u6p.js               65.54 kB │ gzip:  18.82 kB
+dist/assets/ganttDiagram-EL5Y4UJY-BNYZyxdA.js            69.76 kB │ gzip:  23.59 kB
+dist/assets/cose-bilkent-JH36ORCC-BkH6bKKS.js            81.77 kB │ gzip:  22.52 kB
+dist/assets/swimlanes-42K2YHIH-lJ4YWIJq.js              115.86 kB │ gzip:  42.55 kB
+dist/assets/sequenceDiagram-WJ2MYXX4-Cn4bMKuY.js        117.03 kB │ gzip:  31.18 kB
+dist/assets/architectureDiagram-5GKGNRK7-DTKMfRCI.js    151.89 kB │ gzip:  43.19 kB
+dist/assets/index.es-CPEoeOpP.js                        158.39 kB │ gzip:  52.63 kB
+dist/assets/html2canvas.esm-DXEQVQnt.js                 201.04 kB │ gzip:  47.43 kB
+dist/assets/react-vendor-CWiZKM85.js                    212.59 kB │ gzip:  66.70 kB
+dist/assets/katex-HP8lGamR.js                           261.31 kB │ gzip:  77.57 kB
+dist/assets/jspdf.es.min-DEPdKssF.js                    380.33 kB │ gzip: 124.79 kB
+dist/assets/cytoscape.esm-DzSz-X2X.js                   443.04 kB │ gzip: 141.98 kB
+dist/assets/charts-CUaHKWQg.js                          592.72 kB │ gzip: 201.80 kB
+dist/assets/mermaid.core-Bkiogzbn.js                    652.77 kB │ gzip: 157.81 kB
+dist/assets/cynefin-OW5HDTMX-BU9M1vLA.js                687.91 kB │ gzip: 154.14 kB
+dist/assets/index-BHGshjQ9.js                         1,125.17 kB │ gzip: 341.35 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 11.93s
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+warning: function `store` is never used
+ --> src\product_transfer.rs:8:4
+  |
+8 | fn store(state: &AppState) -> Result<Connection, String> {
+  |    ^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `pair` is never used
+  --> src\product_transfer.rs:33:4
+   |
+33 | fn pair(state: &AppState, source: &str, target: &str) -> Result<(Connection, Connection), String> {
+   |    ^^^^
+
+warning: function `target_items` is never used
+  --> src\product_transfer.rs:68:4
+   |
+68 | fn target_items(c: &Connection, offer: &str) -> Result<Vec<Value>, String> {
+   |    ^^^^^^^^^^^^
+
+warning: function `number` is never used
+  --> src\product_transfer.rs:75:4
+   |
+75 | fn number(v: &Value) -> f64 {
+   |    ^^^^^^
+
+warning: function `images` is never used
+  --> src\product_transfer.rs:80:4
+   |
+80 | fn images(v: &Value) -> Vec<String> {
+   |    ^^^^^^
+
+warning: function `validate_plan` is never used
+   --> src\product_transfer.rs:109:4
+    |
+109 | fn validate_plan(plan: &StockPlan) -> Result<(), String> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `read_warehouse_pages` is never used
+   --> src\product_transfer.rs:112:4
+    |
+112 | fn read_warehouse_pages(mut fetch: impl FnMut(&str) -> Result<Value,String>) -> Result<Vec<Value>,String> {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `warehouses` is never used
+   --> src\product_transfer.rs:135:4
+    |
+135 | fn warehouses(t: &Connection) -> Result<Vec<Value>,String> {
+    |    ^^^^^^^^^^
+
+warning: function `checked_plan` is never used
+   --> src\product_transfer.rs:138:4
+    |
+138 | fn checked_plan(t: &Connection, plan: &StockPlan) -> Result<StockPlan,String> {
+    |    ^^^^^^^^^^^^
+
+warning: function `transfer_warehouses` is never used
+   --> src\product_transfer.rs:144:14
+    |
+144 | pub async fn transfer_warehouses(target: String, state: State<'_,AppState>) -> Result<Vec<Value>,String> {
+    |              ^^^^^^^^^^^^^^^^^^^
+
+warning: function `stock_response` is never used
+   --> src\product_transfer.rs:147:4
+    |
+147 | fn stock_response(v: &Value, offer: &str, warehouse: i64) -> Result<(),String> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `inventory_store` is never used
+   --> src\product_transfer.rs:157:4
+    |
+157 | fn inventory_store(state: &AppState) -> Result<Connection,String> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `inventory_save` is never used
+   --> src\product_transfer.rs:161:4
+    |
+161 | fn inventory_save(c: &Connection, row: &InventoryProduct) -> Result<(),String> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `inventory_load` is never used
+   --> src\product_transfer.rs:164:4
+    |
+164 | fn inventory_load(c: &Connection,target: &str,offer: &str) -> Result<Option<InventoryProduct>,String> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `inventory_detect` is never used
+   --> src\product_transfer.rs:169:4
+    |
+169 | fn inventory_detect(row: &mut InventoryProduct, item: Option<&Value>) {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `inventory_history` is never used
+   --> src\product_transfer.rs:177:14
+    |
+177 | pub async fn inventory_history(target: String,state: State<'_,AppState>) -> Result<Vec<InventoryProduct>,String> {
+    |              ^^^^^^^^^^^^^^^^^
+
+warning: function `inventory_lookup` is never used
+   --> src\product_transfer.rs:187:14
+    |
+187 | pub async fn inventory_lookup(target: String,offers: Vec<String>,state: State<'_,AppState>) -> Result<Vec<InventoryProduct>,String> {
+    |              ^^^^^^^^^^^^^^^^
+
+warning: function `stock_integer` is never used
+   --> src\product_transfer.rs:203:4
+    |
+203 | fn stock_integer(v: &Value) -> Option<i64> {v.as_i64().or_else(||v.as_str().and_then(|v|v.parse().ok())).filter(|n|*n>=0)}
+    |    ^^^^^^^^^^^^^
+
+warning: function `parse_warehouse_stocks` is never used
+   --> src\product_transfer.rs:204:4
+    |
+204 | fn parse_warehouse_stocks(mut fetch: impl FnMut(&str)->Result<Value,String>, offers: &[String], warehouse_id: i64) -> Result<Vec<Wa...
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `finish_warehouse_stocks` is never used
+   --> src\product_transfer.rs:228:4
+    |
+228 | fn finish_warehouse_stocks(mut rows: Vec<WarehouseStock>) -> Vec<WarehouseStock> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `warehouse_stocks` is never used
+   --> src\product_transfer.rs:234:4
+    |
+234 | fn warehouse_stocks(t: &Connection, offers: &[String], warehouse_id: i64) -> Result<Vec<WarehouseStock>,String> {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `inventory_warehouse_stocks` is never used
+   --> src\product_transfer.rs:239:14
+    |
+239 | pub async fn inventory_warehouse_stocks(target: String,offers: Vec<String>,warehouse_id: i64,state: State<'_,AppState>)->Result<Vec...
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `inventory_apply` is never used
+   --> src\product_transfer.rs:244:14
+    |
+244 | pub async fn inventory_apply(target: String,offer: String,plan: StockPlan,revision: String,exclude_existing: bool,state: State<'_,A...
+    |              ^^^^^^^^^^^^^^^
+
+warning: function `save` is never used
+   --> src\product_transfer.rs:295:4
+    |
+295 | fn save(c: &Connection, row: &Transfer) -> Result<(), String> {
+    |    ^^^^
+
+warning: function `load` is never used
+   --> src\product_transfer.rs:299:4
+    |
+299 | fn load(c: &Connection, id: &str) -> Result<Transfer, String> {
+    |    ^^^^
+
+warning: function `now` is never used
+   --> src\product_transfer.rs:305:4
+    |
+305 | fn now() -> String {
+    |    ^^^
+
+warning: struct `DraftInput` is never constructed
+   --> src\product_transfer.rs:366:12
+    |
+366 | pub struct DraftInput {
+    |            ^^^^^^^^^^
+
+warning: function `build_payload` is never used
+   --> src\product_transfer.rs:377:4
+    |
+377 | fn build_payload(
+    |    ^^^^^^^^^^^^^
+
+warning: function `transfer_prepare` is never used
+   --> src\product_transfer.rs:450:14
+    |
+450 | pub async fn transfer_prepare(
+    |              ^^^^^^^^^^^^^^^^
+
+warning: function `attribute_present` is never used
+   --> src\product_transfer.rs:495:4
+    |
+495 | fn attribute_present(payload: &Value, id: &Value) -> bool {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `transfer_edit` is never used
+   --> src\product_transfer.rs:503:14
+    |
+503 | pub async fn transfer_edit(id: String, action: String, values: Value, state: State<'_, AppState>) -> Result<Value, String> {
+    |              ^^^^^^^^^^^^^
+
+warning: function `protected` is never used
+   --> src\product_transfer.rs:555:4
+    |
+555 | fn protected(status: &str) -> bool {
+    |    ^^^^^^^^^
+
+warning: function `read_transfers` is never used
+   --> src\product_transfer.rs:562:4
+    |
+562 | fn read_transfers(c: &Connection, source: &str, target: &str) -> Result<Vec<Transfer>, String> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `repair_type_issue` is never used
+   --> src\product_transfer.rs:567:4
+    |
+567 | fn repair_type_issue(row: &mut Transfer) -> bool {
+    |    ^^^^^^^^^^^^^^^^^
+
+warning: function `exclusion_match` is never used
+   --> src\product_transfer.rs:575:4
+    |
+575 | fn exclusion_match(row: &Transfer, source: &str, target: &str, offer: &str, scope: &str) -> bool {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `transfer_history` is never used
+   --> src\product_transfer.rs:581:14
+    |
+581 | pub async fn transfer_history(
+    |              ^^^^^^^^^^^^^^^^
+
+warning: function `transfer_submit` is never used
+   --> src\product_transfer.rs:602:14
+    |
+602 | pub async fn transfer_submit(id: String, state: State<'_, AppState>) -> Result<Transfer, String> {
+    |              ^^^^^^^^^^^^^^^
+
+warning: function `transfer_refresh` is never used
+   --> src\product_transfer.rs:657:14
+    |
+657 | pub async fn transfer_refresh(id: String, state: State<'_, AppState>) -> Result<Transfer, String> {
+    |              ^^^^^^^^^^^^^^^^
+
+warning: linker stdout: 正在创建库 D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\deps\ozon_analytics_next_lib.dll.lib 和对象 D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\deps\ozon_analytics_next_lib.dll.exp
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `ozon-analytics-next` (lib) generated 39 warnings
+    Finished `release` profile [optimized] target(s) in 1m 34s
+       Built application at: D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\ozon-analytics-next.exe
+        Info Patching D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\ozon-analytics-next.exe with bundle type information: nsis
+        Info Target: x64
+     Running makensis to produce D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\bundle\nsis\Ozon Analytics_1.0.2_x64-setup.exe
+    Finished 1 bundle at:
+        D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\bundle\nsis\Ozon Analytics_1.0.2_x64-setup.exe
+

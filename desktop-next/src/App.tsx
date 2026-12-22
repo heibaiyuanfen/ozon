@@ -239,7 +239,9 @@ function Sidebar({
   setWbPage,
   collapsed,
   setCollapsed,
+  modern, toggleTheme,
 }: {
+  modern: boolean; toggleTheme: () => void;
   page: PageKey;
   setPage: (page: PageKey) => void;
   shops: Shop[];
@@ -274,7 +276,9 @@ function Sidebar({
         onClick={() => setWorkspace(workspace === "ozon" ? "wb" : workspace === "wb" ? "mercadolibre" : "ozon")}
       >
         <div className="brand-mark">
-          <Database size={18} />
+          {modern ? <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="white" d="M2 8 12 3l10 5-10 5Z"/><path fill="white" opacity=".75" d="m2 12 2.7-1.35L12 14.3l7.3-3.65L22 12l-10 5Z"/><path fill="white" opacity=".5" d="m2 16 2.7-1.35L12 18.3l7.3-3.65L22 16l-10 5Z"/>
+          </svg> : <Database size={18} />}
         </div>
         <div>
           <b>{workspace === "ozon" ? "Ozon ERP" : workspace === "product_library" ? "产品库" : workspace === "wb" ? "WB ERP" : "美客多 ERP"}</b>
@@ -293,7 +297,9 @@ function Sidebar({
           <span>产品库</span>
         </button>
       </nav>
-      {workspace !== "mercadolibre" && workspace !== "product_library" && <label className="shop-picker">
+      {workspace !== "mercadolibre" && workspace !== "product_library" && (modern ?
+        <StudioShops key={workspace} shops={shops} active={activeShop} change={changeShop} collapsed={collapsed}/> :
+<label className="shop-picker">
         <Store size={16} />
         <select
           value={activeShop?.id ?? ""}
@@ -307,7 +313,7 @@ function Sidebar({
         </select>
         <ChevronDown size={14} />
         <small>{activeShop?.apiName}</small>
-      </label>}
+      </label>)}
       {workspace === "ozon" && (
         <>
           <div className="nav-label">工作台</div>
@@ -351,7 +357,7 @@ function Sidebar({
               >
             ).map(([key, label, Icon]) => (
               <button
-                key={label}
+                key={label} title={label}
                 className={wbPage === key ? "active" : ""}
                 onClick={() => setWbPage(key)}
               >
@@ -364,6 +370,10 @@ function Sidebar({
       )}
       {workspace === "mercadolibre" && <><div className="nav-label">美客多工作台</div><nav><button className="active"><Store size={17}/>商品与经营</button></nav></>}
       {workspace === "product_library" && <><div className="nav-label">产品资料中心</div><nav><button className="active"><Database size={17}/><span>标准产品与多店铺铺货</span></button></nav></>}
+      <button className="appearance-toggle" onClick={toggleTheme} title={modern ? "切换经典外观" : "切换新版外观"}>
+        <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.5"/><path fill="currentColor" d="M10 2a8 8 0 0 0 0 16Z"/></svg>
+        <span>{modern ? "切换经典外观" : "切换新版外观"}</span>
+      </button>
       <div className="sidebar-foot">
         <div className="avatar">黑</div>
         <div>
@@ -2022,6 +2032,13 @@ export function App() {
     return () => window.removeEventListener("create-ad-experiment", open);
   }, []);
   const [ogrMode,setOgrMode] = useState(false);
+  const [modern, setModern] = useState(() => {
+    try { return localStorage.getItem("erp.appearance") !== "classic"; } catch { return true; }
+  });
+  function toggleTheme(){
+    setModern(!modern);
+    try { localStorage.setItem("erp.appearance", modern ? "classic" : "modern"); } catch { /* session only */ }
+  }
   const [page, setPage] = useState<PageKey>("dashboard"),
     [workspace, setWorkspace] = useState<Workspace>("ozon"),
     [sidebarCollapsed, setSidebarCollapsed] = useState(false),
@@ -2126,7 +2143,7 @@ export function App() {
   };
   const reloadShops = async () => setShops(await listShops());
   return (
-    <div className={`app ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}>
+    <div data-workspace={workspace} className={`app ${modern ? "studio" : ""} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}>
       {inventoryAlert && (
         <div className="inventory-alert-popup-backdrop" role="alertdialog" aria-modal="true">
           <div className="inventory-alert-popup">
@@ -2163,6 +2180,7 @@ export function App() {
         setWorkspace={setWorkspace}
         wbPage={wbPage}
         setWbPage={setWbPage}
+        modern={modern} toggleTheme={toggleTheme}
         collapsed={sidebarCollapsed}
         setCollapsed={setSidebarCollapsed}
       />
@@ -2343,4 +2361,40 @@ export function App() {
       </main>
     </div>
   );
+}
+
+function StudioShops({shops,active,change,collapsed}:{shops:Shop[];active?:Shop;change:(id:string)=>void;collapsed:boolean}){
+  const root=useRef<HTMLDivElement>(null);
+  const [open,setOpen]=useState(false);
+  useEffect(()=>{
+    if(!open)return;
+    const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false)};
+    document.addEventListener("pointerdown",outside);
+    root.current?.querySelector<HTMLButtonElement>('button[aria-current="true"]')?.focus();
+    return ()=>document.removeEventListener("pointerdown",outside);
+  },[open]);
+  function close(){setOpen(false);root.current?.querySelector("button")?.focus()}
+  return <div ref={root} className="studio-shops"
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}
+    onKeyDown={e=>{
+      if(e.key==="Escape")close();
+      if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;
+      e.preventDefault();
+      if(!open){setOpen(true);return}
+      const items=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".shop-options button"));
+      const idx=items.indexOf(e.target as HTMLButtonElement);
+      if(items.length)items[(idx+items.length+(e.key==="ArrowDown"?1:-1))%items.length].focus();
+    }}>
+    <button className="shop-trigger" aria-expanded={open} title={"切换店铺 · "+(active?.name??"请选择")} onClick={()=>setOpen(!open)}>
+      <Store size={17}/>{!collapsed&&<><span><b>{active?.name||"选择店铺"}</b>
+      {active?.apiName&&active.apiName!==active.name&&<small>{active.apiName}</small>}</span><ChevronDown size={15}/></>}
+    </button>
+    {open&&<div className="shop-options" role="group" aria-label="切换店铺">
+      <small>切换店铺 · {shops.length}</small>
+      {shops.map(shop=><button key={shop.id} aria-current={shop.id===active?.id} title={shop.name}
+        onClick={()=>{close();if(shop.id!==active?.id)change(shop.id)}}>
+        <span>{shop.name}</span>{shop.id===active?.id&&<b>✓</b>}
+      </button>)}
+    </div>}
+  </div>
 }

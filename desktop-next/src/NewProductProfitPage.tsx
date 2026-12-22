@@ -320,7 +320,8 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     setMessage(`已从采购单 ${order.orderNo} 带入第 ${Number(itemIndex) + 1} 条商品。填写售价和相关费率后可测算。`);
   }
 
-  const metrics: [string, number | null, string][] = [
+  function metricsFor(r:ReturnType<typeof calculateNewProduct>):[string,number|null,string][] {
+    return [
     ["利润", r.profit, "₽"], ["利润率", r.margin, "%"], ["采购＋头程 ROI", r.roi, "%"],
     ["回款", r.payout, "₽"], ["回款率", r.payoutRatio, "%"], ["页面价", r.pagePrice, "₽"],
     ["采购价", r.purchase, "₽"], ["单件头程", r.shipping, "₽"], ["配送费", r.delivery, "₽"],
@@ -330,6 +331,35 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     ["利润税", r.tax, "₽"], ["回款费", r.payoutFee, "₽"],
   ];
 
+  }
+  const metrics=metricsFor(r);
+  const [selection,choose]=useState<string[]|null>(null);
+  const [exporting,setExporting]=useState(false);
+  const selected=records.filter(row=>selection?.includes(row.id));
+  async function exportProfit(list:SavedCalculation[]){
+    if(!list.length || exporting)return;
+    setExporting(true);
+    try{
+      const keys=(Object.keys(fields) as Field[]).filter(k=>k!=="cartonWeight");
+      const headers=["商品名称","卖家售价 ₽",...metrics.map(([label,,unit])=>label+" "+unit),"测算状态","毛重来源","物流费来源",
+        ...keys.filter(k=>k!=="price").map(k=>fields[k][0]),"竞品链接","采购链接"];
+      const rows=list.map(row=>{
+        const v=row.input;
+        const result=calculateNewProduct(v,row.autoDelivery);
+        return [row.product.name.trim()||"未命名商品",read(v,"price"),...metricsFor(result).map(([,x])=>x),
+          result.profit===null?"待补参数":"已测算",v.cartonWeight.trim()?"手动":"自动",row.autoDelivery?"自动":"手动",
+          ...keys.filter(k=>k!=="price").map(k=>{
+            if(k==="baseDelivery" && row.autoDelivery)return result.quotedDelivery;
+            const x=read(v,k);
+            return x!==null && fields[k][0].endsWith("%")?x/100:x;
+          }),row.product.competitor,row.product.supplier];
+      });
+      const path=await invoke<string>("export_new_profit",{headers,rows});
+      setMessage("已导出 "+rows.length+" 个产品至 "+path);
+      choose(null);
+    }catch(e){setMessage("导出失败："+String(e))}
+    finally{setExporting(false)}
+  }
   return <div className="local-selection new-product-profit">
     <header className="page-header compact"><div><h1>本土新品利润测算</h1>
       <p>宜智测算口径 · 单件利润、回款与投入回报</p></div>
@@ -408,6 +438,25 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
           </option>;
         })}
       </select></label>
+      <button className="profit-button" disabled={exporting || (!product.name.trim() && !input.price)} onClick={()=>void exportProfit([{id:"",product,input,autoDelivery}])}>导出当前 Excel</button>
+      <button className="profit-button profit-button-primary" disabled={exporting || !records.length} onClick={()=>choose(selection?null:activeId?[activeId]:[])}>批量导出 Excel</button>
+      {selection && <div style={{flexBasis:"100%"}}>
+        <div className="profit-actions">
+          <strong style={{marginRight:"auto"}}>已选 {selected.length} / {records.length} · 投资摘要含图片位和公式 · 按已保存版本导出，当前修改请先保存</strong>
+          <button className="profit-button" onClick={()=>choose(selected.length===records.length?[]:records.map(x=>x.id))}>{selected.length===records.length?"取消全选":"全选"}</button>
+          <button className="profit-button profit-button-primary" disabled={!selected.length||exporting} onClick={()=>void exportProfit(selected)}>{exporting?"正在导出…":"导出所选到同一张表"}</button>
+          <button className="profit-button" onClick={()=>choose(null)}>关闭</button>
+        </div>
+        <div style={{maxHeight:320,overflow:"auto"}}>
+          {records.map(row=>{
+            const v=calculateNewProduct(row.input,row.autoDelivery);
+            return <label key={row.id} style={{display:"grid",gridTemplateColumns:"24px 2fr 1fr 1fr 1fr",alignItems:"center",padding:"10px 4px",borderBottom:"1px solid #e3ebfa",cursor:"pointer"}}>
+              <input style={{width:16,height:16}} type="checkbox" checked={selection.includes(row.id)} onChange={e=>choose(e.target.checked?[...selection,row.id]:selection.filter(x=>x!==row.id))}/>
+              <b>{row.product.name}</b><span>售价 {row.input.price || "—"} ₽</span><span>{v.profit===null?"待补参数":"利润率 "+format(v.margin,"%")}</span><span>ROI {format(v.roi,"%")}</span>
+            </label>
+          })}
+        </div>
+      </div>}
       {message && <span role="status">{message}</span>}
       {confirmDelete && <div role="alert">
         删除「{records.find(record => record.id === activeId)?.product.name}」？

@@ -14709,6 +14709,7 @@ pub fn run() {
             selection_library::delete_selection_item,
             competitor_shop::import_competitor_shop_excel,
             competitor_shop::competitor_shop_products,
+            export_new_profit,
             competitor_shop::export_competitor_shop_xlsx,
             competitor_shop::competitor_shop_names,
             competitor_shop::add_competitor_to_selection,
@@ -14914,4 +14915,13 @@ pub fn run() {
 fn ogr_sheet(state: State<'_, AppState>) -> Result<Vec<Vec<String>>, String> {
     let file = fs::File::open(state.data_dir.join("ogr-products.json")).map_err(|e| e.to_string())?;
     serde_json::from_reader(file).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn export_new_profit(state: State<AppState>, headers: Vec<String>, rows: Vec<Vec<serde_json::Value>>) -> Result<String,String> {
+    let dir=state.data_dir.join("exports");
+    std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+    let path=dir.join(format!("本土新品利润_{}.xlsx",chrono::Local::now().format("%Y%m%d_%H%M%S_%f")));
+    ozon_monthly::write_profit(&path,headers,rows)?;
+    Ok(path.to_string_lossy().into_owned())
 }
