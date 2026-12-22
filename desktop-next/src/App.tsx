@@ -2312,7 +2312,7 @@ export function App() {
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
             {page === "daily_tasks" && <DailyTaskCenter key={activeShop?.id} />}
             {page === "contracts" && <PurchaseContractPage />}
-            {page === "procurement_board" && <ProcurementBoard key={activeShop?.id} shopId={activeShop?.id || ""} />}{page === "purchase_orders" && <PurchaseOrderPage />}
+            {page === "procurement_board" && <ProcurementBoard key={activeShop?.id} shopId={activeShop?.id || ""} />}{page === "purchase_orders" && <PurchaseOrderPage key={activeShop?.id} />}
             {page === "freight_quotes" && <FreightQuotePage product={freightQuoteProduct} onProductReceived={()=>setFreightQuoteProduct(undefined)} />}
             {page === "mind_map" && <MindMapPage shopId={activeShop?.id || ""} />}{" "}
             {page === "inventory" && (

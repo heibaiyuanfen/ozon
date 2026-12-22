@@ -159,14 +159,21 @@ fn stamp_page(doc: &mut Document, id: lopdf::ObjectId, number: &str) -> Result<(
     let coord = |n: &Object| n.as_float().map_err(|e| e.to_string());
     let (left, bottom) = (coord(left)?, coord(bottom)?);
     let (width, height) = (coord(right)? - left, coord(top)? - bottom);
-    if (width / height - 1.6).abs() > 0.03
+    if width <= 0.0 || height <= 0.0 || (width.max(height) / width.min(height) - 1.6).abs() > 0.03
         || page.get(b"Rotate").and_then(Object::as_i64).unwrap_or(0) != 0
     {
-        return Err("标签版式与 Ozon 横版箱唛样式不符".into());
+        return Err("不支持此箱唛尺寸或旋转角度，请使用 Ozon 原始横版或竖版 PDF".into());
     }
-    let size = (height * 0.16).min(width * 0.24 / (0.5 * number.len() as f32));
-    let x = left + width * 0.61 - size * 0.25 * number.len() as f32;
-    let y = bottom + height * 0.48;
+    let portrait = height > width;
+    let size = (height.min(width) * if portrait { 0.126 } else { 0.16 })
+        .min(width.max(height) * 0.24 / (0.5 * number.len() as f32));
+    let offset = size * 0.25 * number.len() as f32;
+    let (matrix, x, y) = if portrait {
+        // Clockwise text in the free space after the cargo ID, above the barcode.
+        ("0 -1 1 0", left + width * 0.315, bottom + height * 0.40 + offset)
+    } else {
+        ("1 0 0 1", left + width * 0.61 - offset, bottom + height * 0.48)
+    };
     let font = doc.add_object(
         dictionary! {"Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Times-Bold"},
     );
@@ -180,7 +187,7 @@ fn stamp_page(doc: &mut Document, id: lopdf::ObjectId, number: &str) -> Result<(
         .map_err(|e| e.to_string())?
         .set("ERPBoxNumber", font);
     let overlay = format!(
-        "Q q BT /ERPBoxNumber {size:.3} Tf 0 g 1 0 0 1 {x:.3} {y:.3} Tm ({number}) Tj ET Q\n"
+        "Q q BT /ERPBoxNumber {size:.3} Tf 0 g {matrix} {x:.3} {y:.3} Tm ({number}) Tj ET Q\n"
     );
     // Isolate the original label's coordinate transforms from the box number.
     doc.add_page_contents(id, overlay.into_bytes())
@@ -198,6 +205,17 @@ fn stamp_page(doc: &mut Document, id: lopdf::ObjectId, number: &str) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires local export"]
+    fn stamp_export_pair() {
+        let (_, numbers) = read_workbook(fs::read(std::env::var_os("LABEL_BOOK").unwrap()).unwrap()).unwrap();
+        let src = std::path::PathBuf::from(std::env::var_os("LABEL_DIR").unwrap());
+        let out = std::path::PathBuf::from(std::env::var_os("LABEL_OUT").unwrap());
+        assert!(!out.exists());
+        assert_eq!(stamp_directory(&src, &out, &numbers).unwrap(), numbers.len());
+        println!("Stamped {} labels", numbers.len());
+    }
 
     #[test]
     #[ignore = "requires an exported workbook and its source PDFs via OZON_LABEL_SAMPLE"]

@@ -3170,3 +3170,9 @@ OGR 分票与本土页面独立，按票分摊，按店铺导入本土新草稿�
 
 ### 2026-12-21 月度盈亏平均配送费修复
 优先累计已送达财务行中匹配 SKU 的商品数量，缺失回退配送事件和销售统计。增加费用及件数提示。cargo check --locked、local_profit_detail 测试、pnpm build、SQLite 多件及回退检查通过。XSB002 12 月查询 295 件。build-tauri-release.cmd 正式构建覆盖根启动器，时间、大小、SHA256 一致。启动 tauri.localhost 月度盈亏验证 2180/10=218 及提示。
+
+### 2026-12-22 竖版箱唛
+按宽高比支持原始竖版，保留横版定位。cargo check --locked、实际 Excel 配对 Rust 测试、pnpm build、build-tauri-release.cmd 通过。供应单 145922497 共13份30页，渲染核对首份4页和全部条码区域。覆盖根启动器并核对大小、时间、SHA256，重启验证 tauri.localhost。未重复操作远端供应单。
+
+### 2026-12-22 采购单智能补货
+Ozon 单选多选、库存日销推算、整箱调整、按保存的采购单复用规格。cargo check --locked、5 项采购测试、公式检查、pnpm build 和 build-tauri-release.cmd 通过，覆盖根启动器并核对大小时间及 SHA256。tauri.localhost 实际看到智能补货及库存、日均，未写测试单。
