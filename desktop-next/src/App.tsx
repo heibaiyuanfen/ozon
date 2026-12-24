@@ -656,7 +656,8 @@ function ScopedOverviewMetrics({ rows, currency, stock }: {
   </div>;
 }
 
-function Dashboard({
+import {Balance,Weekly,useSnapshot} from "./StoreSnapshot";
+function Dashboard({shopId,
   data,
   currency,
   days,
@@ -670,7 +671,7 @@ function Dashboard({
   range,
   to,
 }: {
-  data: DashboardData;
+  shopId:string; data: DashboardData;
   currency: string;
   days: number;
   setDays: (n: number) => void;
@@ -836,7 +837,7 @@ function Dashboard({
         </div>
       )}
       </>}
-      <section className="card trend-card" ref={trendSection} aria-label="业绩趋势">
+      <Balance shop={shopId} revision={data}/><section className="card trend-card" ref={trendSection} aria-label="业绩趋势">
         <div className="section-heading">
           <div>
             <h2>{scope ? `${scope.kind === "series" ? "系列" : "单品"} · ${scope.name}` : "业绩趋势 · 整店"}</h2>
@@ -1367,6 +1368,7 @@ function Advertising({
   const [inventoryRows, setInventoryRows] = useState<CampaignInventoryRow[]>([]);
   const [performanceSelection, setPerformanceSelection] = useState<Set<string>>(new Set());
   const [selectedCampaigns, setSelectedCampaigns] = useState<Set<string>>(new Set());
+  const weekly=useSnapshot<Record<string,{start:string,days:Record<string,number>}>>(shopId,true,data,inventoryRows);
   const [inventoryBusy, setInventoryBusy] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMessage, setBatchMessage] = useState("");
@@ -1542,12 +1544,12 @@ function Advertising({
         {showCreate&&<CreateOzonCampaign shopId={shopId} close={()=>setShowCreate(false)} created={id=>{setCreatedId(id);setShowCreate(false);setCampaignQuery(id);void loadCampaignInventory();}}/>}
         {!crossBorder && batchMessage && <p role="status">{batchMessage}</p>}
         <div className="ozon-ad-table"><table>
-          <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th title="CPC = 活动消耗 ÷ 点击。TACOS = 活动消耗 ÷ 该活动关联 SKU 的同期总销售额。">广告趋势</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>
+          <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th>周已用 / 预算占比</th><th title="CPC = 活动消耗 ÷ 点击。TACOS = 活动消耗 ÷ 该活动关联 SKU 的同期总销售额。">广告趋势</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>
           <tbody>{activityRows.map(({id,name,state,budget,stats})=><tr key={id} data-selected={performanceSelection.has(id)} onDoubleClick={()=>setMonitorId(id)}>
             <td onDoubleClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={"选择活动 "+(name || id)} checked={performanceSelection.has(id)} onChange={e=>selectPerformance([id],e.target.checked)}/></td>
             <td>{id}</td><td><button className="ozon-ad-link" onClick={()=>setMonitorId(id)}>{name || id}</button></td>
             <td>{state ? ({"CAMPAIGN_STATE_RUNNING":"投放中","CAMPAIGN_STATE_STOPPED":"已暂停","CAMPAIGN_STATE_ARCHIVED":"已归档"} as Record<string,string>)[state] ?? state : "—"}</td>
-            <td><CampaignSparklines days={(statsCurrent ? data.campaignTrend[id] : undefined) ?? []} currency={currency}/></td>
+            <Weekly key={shopId+id} shop={shopId} id={id} budget={budget} week={weekly?.data?.[id]}/><td><CampaignSparklines days={(statsCurrent ? data.campaignTrend[id] : undefined) ?? []} currency={currency}/></td>
             <td>{stats?.paymentType || "—"}</td><td>{budget == null ? "—" : money(budget,"RUB")}</td>
             <td>{stats?.impressions ?? "—"}</td><td>{stats?.clicks ?? "—"}</td><td>{stats?.orders ?? "—"}</td>
             <td>{stats ? money(stats.spend,currency) : "—"}</td><td>{stats ? money(stats.revenue,currency) : "—"}</td>
@@ -2191,7 +2193,7 @@ export function App() {
         {workspace === "ozon" && (
           <>
             {page === "dashboard" && (
-              <Dashboard
+              <Dashboard shopId={activeShop?.id||""}
                 key={activeShop?.id}
                 data={dash}
                 currency={currency}

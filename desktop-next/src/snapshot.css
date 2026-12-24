@@ -1,0 +1,28 @@
+body button.week-meter{display:grid;gap:5px;min-width:156px;width:100%;height:auto;background:transparent;border:0;box-shadow:none;padding:6px 2px;cursor:pointer;font:inherit;white-space:nowrap}
+body button.week-meter span{display:flex;align-items:center;justify-content:space-between;color:#617691;font-size:11px}
+.week-meter b{font-size:13px;color:#193255;font-variant-numeric:tabular-nums}
+.week-meter em{font:600 12px system-ui}
+.week-meter progress{appearance:none;width:100%;height:6px;border:none;--fill:linear-gradient(90deg,#4189ff,#2856ed)}
+.week-meter progress.warn{--fill:linear-gradient(90deg,#ffbd59,#ef8b20)}
+.week-meter progress.over{--fill:#e4505a}
+.week-meter progress::-webkit-progress-bar{background:#e0e9f6;border-radius:8px}
+.week-meter progress::-webkit-progress-value{background:var(--fill);border-radius:8px}
+.cycle-edit{border:0;border-radius:16px;padding:24px;color:#213856;text-align:left;white-space:normal}
+.cycle-edit::backdrop{background:#10294855}
+body main section.cash-strip{padding:0;margin:16px 0;overflow:hidden}
+.cash-grid{display:grid;grid-template-columns:1fr 1fr 1.12fr;font-size:13px;color:#526780}
+.cash-grid article{display:flex;align-items:center;gap:14px;padding:22px;border-right:1px solid #e2eaf5}
+.cash-grid article:first-child{background:linear-gradient(115deg,#edf5ff,#fff)}
+.cash-grid article:last-child{border:none}
+.cash-grid i{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#dfeaff;color:#265de1;flex:none}
+.cash-grid svg{width:20px}
+.cash-grid article:nth-child(2) i{background:#ddf7ef;color:#048466}
+.cash-grid article:last-child i{background:#f0ebff;color:#7456c9}
+.cash-grid strong{display:block;color:#112e53;font-size:clamp(18px,1.45vw,23px);margin:6px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cash-grid small{color:#7185a1;font-size:11px}
+.cash-grid button{margin-left:auto;white-space:nowrap}
+.cash-strip button,.cycle-edit button{border-radius:9px;border:1px solid #cedefa;color:#285bc7;background:#f6f9ff;padding:7px 12px;cursor:pointer}
+.cash-edit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:15px 22px;border-top:1px solid #e2eaf5;color:#59718f;font-size:12px}
+body main .summary .four-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(129px,1fr));gap:12px}
+body main .summary .four-cols .stat strong{font-size:18px;white-space:nowrap}
+@media(max-width:1230px){.cash-grid{grid-template-columns:1fr 1fr}.cash-grid article:last-child{grid-column:1/-1;border-top:1px solid #e2eaf5}}

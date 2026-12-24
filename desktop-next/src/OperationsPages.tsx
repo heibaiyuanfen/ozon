@@ -4526,7 +4526,7 @@ export function SupplyPage() {
         <div>
           <span className="eyebrow">FBO SUPPLY APPOINTMENTS</span>
           <h1>约仓计划</h1>
-          <p>真实读取活动供应单、越库集群并查询或修改预约时段</p>
+          <p>箱唛按 越库或直送 → 当前店铺 → 供应单号 归档，PDF 同时生成 ZIP 压缩包</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <label className="outline-button" aria-busy={stampingBoxLabels}>

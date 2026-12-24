@@ -279,13 +279,9 @@ fn word_document(v: &ContractInput) -> String {
 }
 fn export_word(v: &ContractInput, state: &AppState, wb_shop_id: Option<&str>) -> Result<String, String> {
     validate(v)?;
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("contracts");
-    let folder = super::procurement_storage::export_folder(folder, wb_shop_id);
+    let folder = if wb_shop_id.is_some(){super::export_root(state)}else{super::shop_exports(state)?}
+        ;
+    let folder = super::procurement_storage::export_folder(folder, wb_shop_id).join("采购合同");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let safe: String = v
         .contract_no

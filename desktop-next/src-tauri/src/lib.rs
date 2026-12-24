@@ -1467,6 +1467,15 @@ pub(crate) fn active_shop_kind(state: &AppState) -> Result<String, String> {
         .unwrap_or_else(|| "local".into()))
 }
 
+fn export_root(state:&AppState)->PathBuf {
+    state.data_dir.parent().unwrap_or(&state.data_dir).join("exports")
+}
+fn shop_exports(state:&AppState)->Result<PathBuf,String>{
+    let (id,name)=active_shop_identity(state)?;
+    let safe=|v:&str|v.chars().map(|c|if c.is_alphanumeric() || c=='-' || c=='_' {c}else{'_'}).collect::<String>();
+    Ok(export_root(state).join(format!("{}-{}",safe(&name),safe(&id))))
+}
+
 fn active_shop_identity(state: &AppState) -> Result<(String, String), String> {
     let registry = read_registry(&state.data_dir)?;
     let id = state
@@ -3601,6 +3610,7 @@ async fn campaign_inventory(state: State<'_, AppState>, cached: Option<bool>, sh
             let name = json_text(item.get("title"));
             let campaign_state = json_text(item.get("state"));
             c.execute("INSERT INTO campaigns(campaign_id,name,state,source)VALUES(?1,?2,?3,'api') ON CONFLICT(campaign_id) DO UPDATE SET name=excluded.name,state=excluded.state,source='api',updated_at=CURRENT_TIMESTAMP",params![id,name,campaign_state]).map_err(|e| e.to_string())?;
+            store_snapshot::remember(&c,&id,item)?;
             let budget = performance_budget_rub(item.get("weeklyBudget").or_else(|| item.get("budget")));
             if let Some(value) = budget {
                 c.execute("UPDATE campaigns SET budget=?1,budget_known=1,budget_updated_at=CURRENT_TIMESTAMP,budget_scale_version=1 WHERE campaign_id=?2",params![value,id]).map_err(|e|e.to_string())?;
@@ -3837,11 +3847,7 @@ fn export_product_barcodes(skus: Vec<String>, state: State<AppState>) -> Result<
         })
         .map_err(|e| e.to_string())?;
 
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let folder = shop_exports(&state)?.join("商品条码");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(format!(
         "product_barcodes_{}.csv",
@@ -3879,11 +3885,7 @@ fn export_product_barcodes(skus: Vec<String>, state: State<AppState>) -> Result<
 #[tauri::command]
 fn export_product_costs(state: State<AppState>) -> Result<String, String> {
     let c = db(&state)?;
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let folder = shop_exports(&state)?.join("商品成本");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(format!(
         "product_costs_{}.csv",
@@ -3943,7 +3945,7 @@ fn export_product_analysis_json(
     input: ProductAnalysisJsonExport,
     state: State<AppState>,
 ) -> Result<String, String> {
-    write_analysis_json(input, &state.data_dir, None)
+    write_analysis_json(input, &shop_exports(&state)?.join("产品分析"), None)
 }
 
 #[derive(Serialize)]
@@ -3991,7 +3993,7 @@ fn export_campaign_ad_json(
     input: ProductAnalysisJsonExport,
     state: State<AppState>,
 ) -> Result<String, String> {
-    write_analysis_json(input, &state.data_dir, Some("广告数据"))
+    write_analysis_json(input, &shop_exports(&state)?, Some("广告数据"))
 }
 
 #[tauri::command]
@@ -4047,7 +4049,7 @@ async fn export_all_ozon_ads(shop_id: String, range: DateRange, state: State<'_,
         });
         write_analysis_json(ProductAnalysisJsonExport {
             file_name:format!("ozon-ads-all-{from}-{to}-{}",now.format("%Y%m%d-%H%M%S-%3f")),payload
-        },&owned.data_dir,Some("广告数据"))
+        },&shop_exports(&owned)?,Some("广告数据"))
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -4071,7 +4073,7 @@ fn write_analysis_json(
     if safe_name.is_empty() {
         return Err("导出文件名无效".into());
     }
-    let mut folder = data_dir.parent().unwrap_or(data_dir).join("exports");
+    let mut folder = data_dir.to_path_buf();
     let file_name = if let Some(subfolder) = subfolder {
         folder = folder.join(subfolder);
         let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%f");
@@ -4123,11 +4125,7 @@ fn export_dataset(
     } else {
         db(&state)?
     };
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let folder = if wb {export_root(&state).join("WB公共")} else {shop_exports(&state)?}.join("数据报表").join(name);
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(format!(
         "{}_{}.csv",
@@ -9253,6 +9251,7 @@ fn sync_performance_ads_blocking(
                     continue;
                 }
                 let name = json_text(campaign.get("title"));
+                store_snapshot::remember(&tx,&id,campaign)?;
                 names.insert(id.clone(), name.clone());
                 let budget = performance_budget_rub(
                     campaign
@@ -13316,14 +13315,10 @@ async fn export_supply_cargo_marks(
         if result.rows.is_empty() {
             return Err("该供应单没有可导出的货品".into());
         }
-        let dir = owned
-            .data_dir
-            .parent()
-            .unwrap_or(&owned.data_dir)
-            .join("exports")
-            .join("supply-cargo-marks");
+        let dir = supply_archive::batch(&owned,order_id)?;
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let path = dir.join(format!("箱唛明细-供应单-{order_id}.xlsx"));
+        let path = if path.exists(){dir.join(format!("箱唛明细-供应单-{order_id}-{}.xlsx",chrono::Local::now().format("%Y%m%d-%H%M%S-%f")))}else{path};
         let count = write_supply_cargo_xlsx(&path, &order_id.to_string(), &result.rows)?;
         open::that(&path).map_err(|e| format!("Excel 已生成，但打开失败：{e}"))?;
         Ok(format!("已导出 {count} 行箱唛明细：{}", path.display()))
@@ -13410,10 +13405,13 @@ fn supply_cargo_ids(c: &Connection, order_id: i64) -> Result<Vec<(i64, Vec<i64>)
 }
 
 mod cargo_box_labels;
+mod supply_archive;
+mod store_snapshot;
 mod campaign_product_cache;
 
 fn download_supply_label_files(order_id: i64, owned: &AppState) -> Result<(std::path::PathBuf, usize, usize), String> {
     let c = db(owned)?;
+    let batch = supply_archive::batch(owned,order_id)?;
     let grouped = supply_cargo_ids(&c, order_id)?;
     let cargo_count: usize = grouped.iter().map(|(_, ids)| ids.len()).sum();
     let mut operations = Vec::new();
@@ -13481,11 +13479,7 @@ fn download_supply_label_files(order_id: i64, owned: &AppState) -> Result<(std::
         ));
     }
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let dir = owned
-        .data_dir
-        .parent()
-        .unwrap_or(&owned.data_dir)
-        .join("exports")
+    let dir = batch
         .join(format!("箱唛文件-供应单-{order_id}-{stamp}-{}", uuid::Uuid::new_v4()));
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     for (supply_id, url) in ready {
@@ -13508,6 +13502,7 @@ fn download_supply_label_files(order_id: i64, owned: &AppState) -> Result<(std::
         fs::write(dir.join(format!("Ozon箱唛-供应-{supply_id}.pdf")), bytes)
             .map_err(|e| e.to_string())?;
     }
+    supply_archive::bundle(&dir)?;
     Ok((dir, operations.len(), cargo_count))
 }
 
@@ -13526,22 +13521,23 @@ async fn stamp_supply_box_labels(workbook: Vec<u8>, state: State<'_, AppState>) 
     let owned = background_state(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (order_id, numbers) = cargo_box_labels::read_workbook(workbook)?;
-        let exports = owned.data_dir.parent().unwrap_or(&owned.data_dir).join("exports");
+        let exports = shop_exports(&owned)?;
+        let batch = supply_archive::batch(&owned,order_id)?;
         let prefix = format!("箱唛文件-供应单-{order_id}-");
-        let mut cached = fs::read_dir(&exports).into_iter().flatten().filter_map(Result::ok)
+        let mut cached = [batch.clone(),exports.join("箱唛文件"),export_root(&owned)].into_iter().filter_map(|p|fs::read_dir(p).ok()).flatten().filter_map(Result::ok)
             .filter(|entry| entry.file_name().to_string_lossy().starts_with(&prefix) && entry.path().is_dir())
             .map(|entry| entry.path()).collect::<Vec<_>>();
         cached.sort_unstable_by(|a, b| b.cmp(a));
-        let output = exports.join(format!("已加箱号-供应单-{order_id}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
+        let output = batch.join(format!("已加箱号-供应单-{order_id}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
         for source in cached {
             if let Ok(count) = cargo_box_labels::stamp_directory(&source, &output, &numbers) {
-                let _ = open::that(&output);
+                supply_archive::bundle(&output)?; let _ = open::that(&output);
                 return Ok(format!("已为 {count} 张标签添加箱号：{}", output.display()));
             }
         }
         let (source, _, _) = download_supply_label_files(order_id, &owned)?;
         let count = cargo_box_labels::stamp_directory(&source, &output, &numbers)?;
-        let _ = open::that(&output);
+        supply_archive::bundle(&output)?; let _ = open::that(&output);
         Ok(format!("已为 {count} 张标签添加箱号：{}", output.display()))
     }).await.map_err(|e| format!("添加箱号后台任务失败：{e}"))?
 }
@@ -13910,11 +13906,7 @@ fn export_api_bundle(state: State<AppState>) -> Result<String, String> {
         .find(|x| x.id == shop_id)
         .ok_or("当前店铺不存在")?;
     let bundle = serde_json::json!({"type":"ozon-seller-analytics-api-bundle","version":1,"exported_at":chrono::Utc::now().to_rfc3339(),"warning":"此文件包含明文 API 密钥，请妥善保管并在导入后删除。","profiles":[{"api_name":shop.api_name,"shop_name":shop.name,"shop_kind":shop.kind,"credentials":credentials}]});
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let folder = export_root(&state).join("公共资料/接口配置");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(format!(
         "ozon-api-configs-{}.ozon-api.json",
@@ -14693,6 +14685,7 @@ pub fn run() {
             contracts::purchase_contract_command,
             campaign_monitor,
             campaign_control,
+            store_snapshot::store_snapshot,
             campaign_inventory,
             search_campaign_products,
             sync_campaign_cache,
@@ -14919,7 +14912,7 @@ fn ogr_sheet(state: State<'_, AppState>) -> Result<Vec<Vec<String>>, String> {
 
 #[tauri::command]
 fn export_new_profit(state: State<AppState>, headers: Vec<String>, rows: Vec<Vec<serde_json::Value>>) -> Result<String,String> {
-    let dir=state.data_dir.join("exports");
+    let dir=shop_exports(&state)?.join("新品利润测算");
     std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
     let path=dir.join(format!("本土新品利润_{}.xlsx",chrono::Local::now().format("%Y%m%d_%H%M%S_%f")));
     ozon_monthly::write_profit(&path,headers,rows)?;

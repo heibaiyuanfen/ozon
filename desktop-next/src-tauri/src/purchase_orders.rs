@@ -468,13 +468,9 @@ fn write_xlsx(path: &Path, v: &PurchaseOrderInput) -> Result<(), String> {
 }
 fn export_excel(v: &PurchaseOrderInput, state: &AppState, wb_shop_id: Option<&str>) -> Result<String, String> {
     validate(v)?;
-    let dir = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("purchase-orders");
-    let dir = super::procurement_storage::export_folder(dir, wb_shop_id);
+    let dir = if wb_shop_id.is_some(){super::export_root(state)}else{super::shop_exports(state)?}
+        ;
+    let dir = super::procurement_storage::export_folder(dir, wb_shop_id).join("采购单");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let p = dir.join(format!("{}.xlsx", export_file_stem(v)));
     write_xlsx(&p, v)?;

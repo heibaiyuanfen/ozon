@@ -3176,3 +3176,6 @@ OGR 分票与本土页面独立，按票分摊，按店铺导入本土新草稿�
 
 ### 2026-12-22 采购单智能补货
 Ozon 单选多选、库存日销推算、整箱调整、按保存的采购单复用规格。cargo check --locked、5 项采购测试、公式检查、pnpm build 和 build-tauri-release.cmd 通过，覆盖根启动器并核对大小时间及 SHA256。tauri.localhost 实际看到智能补货及库存、日均，未写测试单。
+
+### 2026-12-24 导出归档
+按店铺和业务类型分目录，保留越库、直送。清单 outputs/archive-final.json。cargo check --locked、导出测试6通过2忽略、pnpm build、build-tauri-release.cmd 通过。覆盖核对时间大小SHA256，正式窗口 tauri.localhost 启动，未逐项实机导出。

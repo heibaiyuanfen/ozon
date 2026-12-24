@@ -411,11 +411,7 @@ pub fn export_packing_documents(
         return Err("请至少添加一个补货产品".into());
     }
     let (cartons, total_quantity) = carton_rows(&input.items)?;
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
+    let folder = super::shop_exports(&state)?.join("装箱单")
         .join(format!(
             "装箱单_{}_{}",
             batch,

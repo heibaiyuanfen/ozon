@@ -1,0 +1,22 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Checking ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 24.66s
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.50s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 8 tests
+test ad_history::tests::replay_local_reports_and_export ... ignored, Explicit local database replay and export; no network
+test cargo_box_labels::tests::stamp_export_pair ... ignored, requires local export
+test purchase_orders::tests::quantity_and_export_name_are_derived_from_current_inputs ... ok
+test contracts::tests::exported_layout_uses_fixed_tables_instead_of_space_alignment ... ok
+test wb::tests::monthly_export_keeps_formula_audit_and_missing_cost_visible ... ok
+test supply_item_tests::cargo_export_flattens_each_mark_and_keeps_identifiers_as_text ... ok
+test ozon_monthly::tests::settlement_export_keeps_order_costs_and_all_operations_in_separate_sheets ... ok
+test ozon_monthly::profit_book::profit_export_multiple ... ok
+
+test result: ok. 6 passed; 0 failed; 2 ignored; 0 measured; 287 filtered out; finished in 0.03s
+

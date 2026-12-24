@@ -791,12 +791,8 @@ pub fn export_ozon_monthly_report(month: String, state: State<AppState>) -> Resu
     let (_, store) = active_shop_identity(&state)?;
     let c = super::db(&state)?;
     let rate = super::rub_per_cny_for(&state, &c)?;
-    let dir = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("ozon-monthly");
+    let dir = super::shop_exports(&state)?
+        .join("月报");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let safe: String = store
         .chars()
@@ -824,12 +820,8 @@ pub fn export_ozon_cross_border_report(
     }
     let report = cross_border_report_blocking(range, &state)?;
     let (_, store) = active_shop_identity(&state)?;
-    let dir = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("ozon-cross-border");
+    let dir = super::shop_exports(&state)?
+        .join("跨境利润");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let safe: String = store
         .chars()

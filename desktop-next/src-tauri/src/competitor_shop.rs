@@ -617,7 +617,7 @@ pub(crate) fn export_competitor_shop_xlsx(shop_name: String, state: State<AppSta
     let escape=|v:&str| v.chars().filter(|c| *c=='\t'||*c=='\n'||*c=='\r'||(*c as u32)>=32).collect::<String>().replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;").replace('"',"&quot;");
     let mut xml=String::from(r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><sheetData>"#);
     for (i,row) in data.iter().enumerate(){xml.push_str(&format!("<row r=\"{}\">",i+1));for value in row {xml.push_str(&format!("<c t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>",escape(value)));}xml.push_str("</row>");}xml.push_str("</sheetData></worksheet>");
-    let dir=state.data_dir.join("exports");std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+    let dir=super::shop_exports(&state)?.join("竞品店铺");std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
     let safe:String=shop_name.chars().map(|c|if c.is_alphanumeric()||c=='-'||c=='_' {c} else {'_'}).take(80).collect();
     let path=dir.join(format!("竞品店铺_{}_{}.xlsx",safe,chrono::Local::now().format("%Y%m%d_%H%M%S")));
     crate::ozon_monthly::write_xlsx(&path,xml)?;Ok(path.to_string_lossy().to_string())

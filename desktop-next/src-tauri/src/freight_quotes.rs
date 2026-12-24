@@ -398,12 +398,8 @@ fn write_xlsx(path: &Path, input: &FreightQuoteInput) -> Result<usize, String> {
 
 fn export(input: &FreightQuoteInput, state: &AppState) -> Result<Value, String> {
     validate(input)?;
-    let dir = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("freight-quotes");
+    let dir = super::shop_exports(&state)?
+        .join("物流询价");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let name = format!(
         "配货询价表-{}-{}.xlsx",

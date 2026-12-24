@@ -645,12 +645,8 @@ pub fn export_wb_monthly_report(month: String, state: State<AppState>) -> Result
         }
     }
     let rows: Vec<_> = all.into_values().collect();
-    let dir = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports")
-        .join("wb-monthly");
+    let dir = super::export_root(&state)
+        .join("WB").join(store.chars().map(|c|if c.is_alphanumeric(){c}else{'_'}).collect::<String>()).join("月报");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let safe: String = store
         .chars()
@@ -830,11 +826,7 @@ pub fn export_wb_api_bundle(state: State<AppState>) -> Result<String, String> {
             "commission_percent": setting(&c,"commission_percent","15")
         }
     });
-    let folder = state
-        .data_dir
-        .parent()
-        .unwrap_or(&state.data_dir)
-        .join("exports");
+    let folder = super::export_root(&state).join("公共资料/接口配置");
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(format!(
         "wb-api-config-{}.wb-api.json",
