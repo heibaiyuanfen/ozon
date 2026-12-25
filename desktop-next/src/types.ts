@@ -1342,23 +1342,25 @@ export interface PriceProfitRow {
   purchaseCostCny: number | null; firstMileCny: number | null; crossBorderFreightCny: number | null; freightCny: number | null;
   volumeL: number | null; weightKg: number | null; finalPricingCny: number | null;
   commissionRate: number | null; advertisingCny: number | null; damageCny: number | null;
-  commissionCny: number | null; logisticsCommissionCny: number | null; labelFeeCny: number | null;
+  commissionCny: number | null; vatCny:number|null; returnVatCny:number|null; logisticsCommissionCny: number | null; labelFeeCny: number | null;
   profitCny: number | null; profitMargin: number | null; warning: boolean;
   missingFields: string[]; syncedAt: string;
 }
 export interface RepriceSuggestion {
   sku: string; offerId: string; productId: string;
   currentPriceCny: number | null; suggestedPriceCny: number | null;
+  originalMargin: number | null;
   currentMargin: number | null;
   projectedMargin: number | null; reason: string;
 }
 export interface PriceIntelligenceData {
+  vatRate:number; taxedReturnRate:number;
   rows: PriceProfitRow[]; isCrossBorder: boolean; rubPerCny: number; warningMargin: number;
   advertisingRate: number; damageRate: number; labelFeeCny: number;
   lowCommissionRate: number; highCommissionRate: number; logisticsCommissionRate: number;
   commissionThresholdCny: number; commissionThresholdRub: number;
 }
-export type ProfitMonitorSettings = Pick<PriceIntelligenceData,
+export type ProfitMonitorSettings = Pick<PriceIntelligenceData, "vatRate" | "taxedReturnRate" |
   "rubPerCny" | "warningMargin" | "advertisingRate" | "damageRate" | "labelFeeCny" |
   "lowCommissionRate" | "highCommissionRate" | "logisticsCommissionRate" | "commissionThresholdRub">;
 export interface PriceIntelligenceRefreshResult {

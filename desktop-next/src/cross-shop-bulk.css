@@ -13,3 +13,19 @@
 .cross-shop-panel .cross-shop-feedback { margin: 0 20px 20px; padding: 10px 12px; border-radius: 9px; background: #edf4ff; color: #275b9e; }
 @media (max-width: 1260px) { .cross-shop-actions { grid-template-columns: 1fr; } }
 
+
+.price-batch { margin:0 20px 18px; padding:16px; border:1px solid #dce5f2; border-radius:14px; background:#f7f9fd; color:#233855; font-size:13px }
+.price-batch summary { cursor:pointer; font-weight:600 }
+.price-batch summary span { float:right; color:#b04b25; background:#fff0e5; border-radius:8px; padding:2px 8px }
+.price-batch p { margin:10px 0; line-height:1.6 }
+.price-batch .batch-tools { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 }
+.price-batch .batch-tools label { display:flex; align-items:center; flex:1 1 180px; cursor:pointer }
+.price-batch input[type=checkbox] { width:16px; height:16px; margin:0; padding:0; accent-color:#255ce7 }
+.price-batch .batch-tools select { flex:1; width:auto; min-width:90px; height:34px }
+.price-batch button { min-height:32px; padding:6px 10px; border:1px solid #d4deee; border-radius:8px; background:white; color:#2452a1; cursor:pointer }
+.price-batch .batch-tools:first-of-type button { background:#255ce7; color:white }
+.price-batch .batch-list { max-height:300px; overflow:auto; border-radius:10px; background:white }
+.price-batch .batch-item { padding:12px; border-bottom:1px solid #e8edf6; overflow-wrap:anywhere }
+.price-batch .batch-item button { float:right; margin-left:8px }
+.price-batch .batch-reason { color:#a54b20; margin-top:5px }
+.price-batch .batch-item summary { font-size:12px; font-weight:400; color:#637995; margin-top:6px }

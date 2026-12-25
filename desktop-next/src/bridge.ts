@@ -980,8 +980,8 @@ export async function refreshProductPrice(
 export async function priceIntelligence(): Promise<import("./types").PriceIntelligenceData> {
     return invoke("price_intelligence");
 }
-export async function priceRepriceSuggestions(skus: string[], targetMargin?: number): Promise<import("./types").RepriceSuggestion[]> {
-    return invoke("price_reprice_suggestions", { skus, targetMargin: targetMargin ?? null });
+export async function priceRepriceSuggestions(skus: string[], targetMargin?: number,preserveMargin=false): Promise<import("./types").RepriceSuggestion[]> {
+    return invoke("price_reprice_suggestions", { preserveMargin, skus, targetMargin: targetMargin ?? null });
 }
 export async function resolveRepriceProductIds(skus: string[]): Promise<Record<string, string>> {
     return invoke("resolve_reprice_product_ids", { skus });

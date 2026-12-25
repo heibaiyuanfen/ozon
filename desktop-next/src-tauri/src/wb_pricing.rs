@@ -310,6 +310,15 @@ fn run(state: &AppState, action: &str, payload: Value) -> Result<Value, String> 
     let c = wb_shop_center::db(state)?;
     schema(&c)?;
     match action {
+        "recover_bulk" => {
+            if !shop.bytes().all(|v| v.is_ascii_alphanumeric() || v == b'-' || v == b'_') {
+                return Err("店铺编号无效".into());
+            }
+            let file = state.data_dir.join("wb-v2").join(format!("bulk-{shop}.json"));
+            if !file.exists() { return Ok(Value::Null); }
+            let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
+            serde_json::from_str(&text).map_err(|e| e.to_string())
+        }
         "load" => {
             let mut q = c
                 .prepare("SELECT kind,value FROM wb_pricing_state WHERE shop_id=?1")

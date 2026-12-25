@@ -20,7 +20,7 @@ const fields = {
   subsidy: ["页面价补贴 %", "40"],
   deliveryRate: ["配送附加费 %", "1"],
   acquiring: ["收单费 %", "1.5"],
-  damage: ["货损 %", "3"],
+  damage: ["货损 %（按售价）", "3"],
   ad: ["广告 %", "10"],
   stars: ["星星 %", "1.5"],
   vat: ["增值税 %", "0"],

@@ -6,7 +6,7 @@ type Plan = { kind: "base" | "blocked"; price: number; steps: string[]; reason: 
 const money = (value: number) => `¥${value.toFixed(2)}`;
 
 
-export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, shopId, shopName, onClose, onChanged }: { skus: string[]; warningMargin: number; mode: "manual" | "warning" | "target"; targetMargin?: number; shopId: string; shopName: string; onClose: () => void; onChanged: () => void }) {
+export function RepriceDialog({ preserve=false, skus, warningMargin, mode, targetMargin = 15, shopId, shopName, onClose, onChanged }: { preserve?:boolean; skus: string[]; warningMargin: number; mode: "manual" | "warning" | "target"; targetMargin?: number; shopId: string; shopName: string; onClose: () => void; onChanged: () => void }) {
   const [suggestions, setSuggestions] = useState<RepriceSuggestion[]>([]);
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
   const [progress, setProgress] = useState<{ done: number; total: number; current: string } | null>(null);
   const stopRequested = useRef(false);
   const mounted = useRef(true);
-  const title = mode === "target" ? `按目标利润率 ${targetMargin}% 调价` : mode === "manual" ? "商品手动调价" : "预警商品改价试算";
+  const title = preserve ? "按各 SKU 加税前利润率调价" : mode === "target" ? `按目标利润率 ${targetMargin}% 调价` : mode === "manual" ? "商品手动调价" : "预警商品改价试算";
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; stopRequested.current = true; }; }, []);
   const assertShop = async () => {
     if (!mounted.current) throw new Error("窗口已关闭或已切换店铺，停止后续操作");
@@ -30,7 +30,7 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
     (async () => {
       try {
         await assertShop();
-        const items = await priceRepriceSuggestions(skus, mode === "target" ? targetMargin : undefined);
+        const items = await priceRepriceSuggestions(skus, mode === "target" ? targetMargin : undefined,preserve);
         const missing = items.filter((item) => !/^\d+$/.test(item.productId) || Number(item.productId) <= 0);
         if (missing.length) {
           try {
@@ -45,7 +45,7 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
       finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, [skus.join("|"), mode, targetMargin, shopId]);
+  }, [skus.join("|"), mode, targetMargin, shopId,preserve]);
 
   const planFor = (item: RepriceSuggestion, target: number): Plan => {
     if (mode === "target" && item.suggestedPriceCny == null) return { kind: "blocked", price: target, steps: [], reason: item.reason };
@@ -66,7 +66,8 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
     if (item.productId !== current.productId) throw new Error("商品 ID 已变化，请重新打开试算窗口");
     const baseAlreadyAtTarget = plan.kind === "base" && Math.abs(current.price - plan.price) < 0.005;
     const margin = await priceRepriceValidate(item.sku, plan.price);
-    if (mode === "target" && (margin == null || margin + 1e-10 < targetMargin / 100 || margin - targetMargin / 100 > 0.001)) throw new Error("成本或费用参数已变化，目标利润率校验未通过，请重新试算");
+    const goal=preserve?item.originalMargin:targetMargin/100;
+    if (mode === "target" && (goal==null || margin == null || margin + 1e-10 < goal || margin - goal > 0.001)) throw new Error("成本或费用参数已变化，目标利润率校验未通过，请重新试算");
     setLog((old) => [...old, `${item.offerId || item.sku}：目标 ${money(plan.price)}，${margin == null ? "成本或重量缺失，无法试算利润率" : `预计利润率 ${(margin * 100).toFixed(2)}%`}，开始执行`]);
       // Submit the final product price; Ozon handles promotion participation.
       const oldPrice = current.oldPrice > plan.price && plan.price > current.oldPrice * 0.1 ? current.oldPrice : 0;
@@ -91,7 +92,7 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
       return target != null && (mode === "target" || !automatic || (item.currentPriceCny != null && target <= item.currentPriceCny * 1.2)) && planFor(item, target).kind !== "blocked";
     });
     if (!actionable.length) { setNotice("没有可执行的商品；请查看每行原因"); return; }
-    const question = mode === "target" ? `确认调整店铺「${shopName}」的 ${actionable.length} 个商品至目标预计利润率 ${targetMargin}%？包含涨价和降价；不限制 20% 涨幅，请核对预览。Ozon 会根据最终定价联动促销参与状态。` : automatic ? `按试算价自动处理 ${actionable.length} 个商品？自动涨幅限制为当前售价的 20%；已完成的步骤无法自动回滚。` : `确认将 ${actionable[0].offerId || actionable[0].sku} 调至 ${money(Number(targets[actionable[0].sku]))}？${planFor(actionable[0], Number(targets[actionable[0].sku])).steps.join(" → ")}。已提交的步骤无法自动回滚。`;
+    const question = preserve ? "确认将 "+shopName+" 的 "+actionable.length+" 件商品按各自加税前利润率调价？不限涨幅，可能影响促销。请勿对已补税价格重复操作。" : mode === "target" ? `确认调整店铺「${shopName}」的 ${actionable.length} 个商品至目标预计利润率 ${targetMargin}%？包含涨价和降价；不限制 20% 涨幅，请核对预览。Ozon 会根据最终定价联动促销参与状态。` : automatic ? `按试算价自动处理 ${actionable.length} 个商品？自动涨幅限制为当前售价的 20%；已完成的步骤无法自动回滚。` : `确认将 ${actionable[0].offerId || actionable[0].sku} 调至 ${money(Number(targets[actionable[0].sku]))}？${planFor(actionable[0], Number(targets[actionable[0].sku])).steps.join(" → ")}。已提交的步骤无法自动回滚。`;
     if (!window.confirm(question)) return;
     stopRequested.current = false;
     setBusy(true); setNotice(""); setLog([]); setProgress({ done: 0, total: actionable.length, current: "准备核对商品价格" });
@@ -120,7 +121,8 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
             if (mode === "target") for (const sku of completed) {
               const row = refreshed.data.rows.find((r) => r.sku === sku);
               const wanted = actionable.find((item) => item.sku === sku)?.suggestedPriceCny;
-              const verified = row?.finalPricingCny != null && wanted != null && Math.abs(row.finalPricingCny-wanted) < 0.005 && row.profitMargin != null && row.profitMargin + 1e-10 >= targetMargin/100 && row.profitMargin-targetMargin/100 <= 0.001;
+              const expected=preserve?actionable.find(x=>x.sku===sku)?.originalMargin:targetMargin/100;
+              const verified = expected!=null && row?.finalPricingCny != null && wanted != null && Math.abs(row.finalPricingCny-wanted) < 0.005 && row.profitMargin != null && row.profitMargin + 1e-10 >= expected && row.profitMargin-expected <= 0.001;
               setLog((old) => [...old, `${row?.offerId || sku}：${verified ? "回读价格及预计利润率已达目标" : "尚未确认达到目标；请刷新后核对平台价格、活动状态与费用参数"}`]);
             }
           }
@@ -141,7 +143,7 @@ export function RepriceDialog({ skus, warningMargin, mode, targetMargin = 15, sh
       {loading ? <p>正在读取商品价格及利润参数…</p> : <div className="pi-reprice-list">{suggestions.slice(page*50,(page+1)*50).map((item) => {
         const plan = plans[item.sku];
         return <article key={item.sku}>
-          <div className="pi-reprice-title"><strong>{item.offerId || item.sku}</strong><span>当前 {item.currentPriceCny == null ? "—" : money(item.currentPriceCny)} / {item.currentMargin == null ? "—" : `${(item.currentMargin * 100).toFixed(2)}%`} → 建议 {item.suggestedPriceCny == null ? "无法试算" : money(item.suggestedPriceCny)} / {item.projectedMargin == null ? "—" : `${(item.projectedMargin * 100).toFixed(2)}%`}{mode === "target" && item.currentPriceCny != null && item.suggestedPriceCny != null && ` · ${item.suggestedPriceCny > item.currentPriceCny ? "涨价" : item.suggestedPriceCny < item.currentPriceCny ? "降价" : "不变"} ${money(Math.abs(item.suggestedPriceCny-item.currentPriceCny))}`}</span></div>
+          <div className="pi-reprice-title"><strong>{item.offerId || item.sku}</strong><span>{preserve && item.originalMargin!=null && <b>原利润率 {(item.originalMargin*100).toFixed(2)}% · {item.currentPriceCny && item.suggestedPriceCny ? "×"+(item.suggestedPriceCny/item.currentPriceCny).toFixed(4):"跳过"} ｜ </b>}当前 {item.currentPriceCny == null ? "—" : money(item.currentPriceCny)} / {item.currentMargin == null ? "—" : `${(item.currentMargin * 100).toFixed(2)}%`} → 建议 {item.suggestedPriceCny == null ? "无法试算" : money(item.suggestedPriceCny)} / {item.projectedMargin == null ? "—" : `${(item.projectedMargin * 100).toFixed(2)}%`}{mode === "target" && item.currentPriceCny != null && item.suggestedPriceCny != null && ` · ${item.suggestedPriceCny > item.currentPriceCny ? "涨价" : item.suggestedPriceCny < item.currentPriceCny ? "降价" : "不变"} ${money(Math.abs(item.suggestedPriceCny-item.currentPriceCny))}`}</span></div>
           <div className="pi-reprice-target"><label>最终定价（CNY） <input type="number" min="0.01" step="0.01" disabled={busy || mode === "target"} value={targets[item.sku] ?? ""} onChange={(e) => setTargets((old) => ({ ...old, [item.sku]: e.target.value }))}/></label><button disabled={busy || loading || !plan || plan.kind === "blocked"} onClick={() => run([item], mode === "target")}>按此价格提交</button></div>
           <small>{plan?.kind === "blocked" ? `暂不能自动处理：${plan.reason}` : `${plan?.reason}；${plan?.steps.join(" → ") || item.reason}`}</small>
         </article>;

@@ -374,7 +374,7 @@ pub async fn cross_shop_bulk_preview(
     .map_err(|e| e.to_string())?
 }
 
-fn submit(c: &Connection, rows: &mut [&mut Change], inventory: bool) {
+fn submit(c: &Connection, rows: &mut [&mut Change], inventory: bool, clear_old: bool) {
     let mut payloads = Vec::new();
     for row in rows.iter() {
         let target = row.after.unwrap_or_default();
@@ -384,6 +384,9 @@ fn submit(c: &Connection, rows: &mut [&mut Change], inventory: bool) {
             json!({"offer_id":row.offer,"price":format!("{target:.2}"),"currency_code":row.currency,
                 "auto_action_enabled":"UNKNOWN"})
         });
+    }
+    if clear_old && !inventory {
+        for item in &mut payloads { item["old_price"] = json!("0"); }
     }
     let (path, body) = if inventory {
         ("/v2/products/stocks", json!({"stocks":payloads}))
@@ -427,7 +430,7 @@ fn submit(c: &Connection, rows: &mut [&mut Change], inventory: bool) {
     }
 }
 
-fn execute(c: &Connection, mut plan: Plan) -> Result<Plan, String> {
+fn execute(c: &Connection, mut plan: Plan, clear_old: bool) -> Result<Plan, String> {
     if chrono::Utc::now().timestamp() - plan.created_at > 1800 {
         return Err("预览已超过30分钟，请重新生成".into());
     }
@@ -482,7 +485,10 @@ fn execute(c: &Connection, mut plan: Plan) -> Result<Plan, String> {
                                 number(&value["price"]) == row.before
                                     && value["currency_code"] == row.currency
                             });
-                            if !same {
+                            if current.get(&row.offer).is_some_and(|v|number(&v["price"])==row.after && v["currency_code"]==row.currency){
+                                row.status="accepted".into();
+                                row.message="已核对，当前价等于目标价".into();
+                            } else if !same {
                                 *row = skip(row.clone(), "售价或币种已变化，请重新预览");
                             }
                         }
@@ -499,7 +505,16 @@ fn execute(c: &Connection, mut plan: Plan) -> Result<Plan, String> {
                 .filter(|row| row.status == "pending")
                 .collect();
             if !pending.is_empty() {
-                submit(c, &mut pending, inventory);
+                if !inventory {
+                    for &index in indexes {
+                        if plan.rows[index].status=="pending" {
+                            plan.rows[index].status="unknown".into();
+                            plan.rows[index].message="正在提交，需核对回执".into();
+                        }
+                    }
+                    save(c,&plan)?;
+                }
+                submit(c, &mut pending, inventory, clear_old);
             }
             for (&index, row) in indexes.iter().zip(batch) {
                 plan.rows[index] = row;
@@ -516,6 +531,9 @@ fn execute(c: &Connection, mut plan: Plan) -> Result<Plan, String> {
 pub async fn cross_shop_bulk_execute(
     shop_id: String,
     plan_id: String,
+    resume: Option<bool>,
+    clear_old: Option<bool>,
+    excluded: Option<Vec<String>>,
     confirmation: String,
     state: State<'_, AppState>,
 ) -> Result<Plan, String> {
@@ -536,17 +554,32 @@ pub async fn cross_shop_bulk_execute(
             .map_err(|_| "当前店铺已有整店批次正在执行")?;
         let payload: String = c
             .query_row(
-                "SELECT payload FROM cross_shop_bulk WHERE id=?1 AND status='preview'",
-                [&plan_id],
+                "SELECT payload FROM cross_shop_bulk WHERE id=?1 AND (status='preview' OR (?2 AND status IN ('finished','running','interrupted')))",
+                params![plan_id,resume.unwrap_or(false)],
                 |row| row.get(0),
             )
             .optional()
             .map_err(|e| e.to_string())?
             .ok_or("预览不存在或已经提交")?;
-        execute(
-            &c,
-            serde_json::from_str(&payload).map_err(|e| e.to_string())?,
-        )
+        let mut plan: Plan = serde_json::from_str(&payload).map_err(|e| e.to_string())?;
+        if resume.unwrap_or(false) {
+            if plan.stock_warehouse_id.is_some() || plan.status=="preview" {return Err("只能续改已执行的售价批次".into());}
+            let excluded=excluded.unwrap_or_default();
+            for row in &mut plan.rows {
+                if row.status=="rejected" || row.status=="pending" {
+                    if excluded.contains(&row.offer) {
+                        *row=skip(row.clone(),"手动跳过");
+                    } else {
+                        row.status="pending".into();
+                    }
+                }
+            }
+            plan.id=uuid::Uuid::new_v4().to_string();
+            plan.created_at=chrono::Utc::now().timestamp();
+            plan.status="preview".into();
+            save(&c,&plan)?;
+        }
+        execute(&c, plan, clear_old.unwrap_or(false))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -560,7 +593,7 @@ pub fn cross_shop_bulk_latest(
     let (c, _) = connection(&state, &shop_id)?;
     let saved = c
         .query_row(
-            "SELECT status,payload FROM cross_shop_bulk ORDER BY rowid DESC LIMIT 1",
+            "SELECT status,payload FROM cross_shop_bulk WHERE status != 'preview' AND json_extract(payload,'$.stockWarehouseId') IS NULL ORDER BY rowid DESC LIMIT 1",
             [],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         )

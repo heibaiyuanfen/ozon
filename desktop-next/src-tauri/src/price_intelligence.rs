@@ -29,6 +29,8 @@ pub struct PriceProfitRow {
     advertising_cny: Option<f64>,
     damage_cny: Option<f64>,
     commission_cny: Option<f64>,
+    vat_cny: Option<f64>,
+    return_vat_cny: Option<f64>,
     logistics_commission_cny: Option<f64>,
     label_fee_cny: Option<f64>,
     profit_cny: Option<f64>,
@@ -50,6 +52,8 @@ pub struct PriceIntelligenceData {
     label_fee_cny: f64,
     low_commission_rate: f64,
     high_commission_rate: f64,
+    vat_rate: f64,
+    taxed_return_rate: f64,
     logistics_commission_rate: f64,
     commission_threshold_cny: f64,
     commission_threshold_rub: f64,
@@ -65,6 +69,8 @@ pub struct ProfitMonitorSettings {
     label_fee_cny: f64,
     low_commission_rate: f64,
     high_commission_rate: f64,
+    vat_rate: f64,
+    taxed_return_rate: f64,
     logistics_commission_rate: f64,
     #[serde(default)]
     commission_threshold_cny: f64,
@@ -88,6 +94,7 @@ pub struct RepriceSuggestion {
     offer_id: String,
     product_id: String,
     current_price_cny: Option<f64>,
+    original_margin: Option<f64>,
     current_margin: Option<f64>,
     suggested_price_cny: Option<f64>,
     projected_margin: Option<f64>,
@@ -106,7 +113,7 @@ impl Default for ProfitMonitorSettings {
     fn default() -> Self {
         Self { rub_per_cny:14.0, warning_margin: 15.0, advertising_rate: AD_RATE, damage_rate: DAMAGE_RATE,
             label_fee_cny: LABEL_FEE, low_commission_rate: LOW_COMMISSION,
-            high_commission_rate: HIGH_COMMISSION, logistics_commission_rate: LOGISTICS_COMMISSION,
+            high_commission_rate: HIGH_COMMISSION, vat_rate:0., taxed_return_rate:0., logistics_commission_rate: LOGISTICS_COMMISSION,
             commission_threshold_cny: COMMISSION_THRESHOLD, commission_threshold_rub: 1500.0 }
     }
 }
@@ -120,6 +127,8 @@ fn monitor_settings(c: &Connection) -> ProfitMonitorSettings {
         ("cross_profit_label_fee_cny", &mut s.label_fee_cny),
         ("cross_profit_low_commission_rate", &mut s.low_commission_rate),
         ("cross_profit_high_commission_rate", &mut s.high_commission_rate),
+        ("cross_profit_vat_rate", &mut s.vat_rate),
+        ("cross_profit_taxed_return_rate", &mut s.taxed_return_rate),
         ("cross_profit_logistics_commission_rate", &mut s.logistics_commission_rate),
         ("cross_profit_commission_threshold_rub", &mut s.commission_threshold_rub),
     ] {
@@ -138,7 +147,35 @@ fn cross_border_rate(c: &Connection) -> f64 {
         .unwrap_or(14.0)
 }
 
+fn vat_share(s:&ProfitMonitorSettings)->f64 {
+    s.vat_rate/(1.+s.vat_rate)/(1.-s.taxed_return_rate)
+}
+#[test]
+fn preserve_margin_across_commission_step(){
+    let s=ProfitMonitorSettings{vat_rate:0.12,taxed_return_rate:0.15,advertising_rate:0.1,commission_threshold_cny:100.,..Default::default()};
+    let dims=Some([10.;3]);
+    let target=projected_margin(95.,30.,0.6,&s,dims).unwrap()+vat_share(&s);
+    assert!(target<0.);
+    assert!(price_for_target_margin(30.,0.6,95.,100.*target,&s,dims).is_none());
+    let target=projected_margin(95.,22.5,0.6,&s,dims).unwrap()+vat_share(&s);
+    let (p,m)=price_for_target_margin(22.5,0.6,95.,100.*target,&s,dims).unwrap();
+    assert!(p>100. && m>=target && m-target<=0.001);
+    assert!((target-projected_margin(95.,22.5,0.6,&ProfitMonitorSettings{vat_rate:0.,..s},dims).unwrap()).abs()<1e-9);
+}
+#[test]
+fn vat_return_allocated_once(){
+    let mut s=ProfitMonitorSettings::default();
+    assert_eq!(vat_share(&s),0.);
+    s.vat_rate=0.2;
+    s.taxed_return_rate=0.2;
+    assert!((120.*vat_share(&s)-25.).abs()<1e-8);
+    s.taxed_return_rate=1.;
+    assert!(validate_settings(&s).is_err());
+}
 fn validate_settings(s: &ProfitMonitorSettings) -> Result<(), String> {
+    if !(0.0..=1.0).contains(&s.vat_rate) || !(0.0..1.0).contains(&s.taxed_return_rate) || vat_share(s)>=1. {
+        return Err("请检查增值税和未退税退货率，分摊税额须低于售价".into());
+    }
     if !s.commission_threshold_rub.is_finite() || s.commission_threshold_rub <= 0.0 {
         return Err("佣金的卢布分界价必须大于 0".into());
     }
@@ -210,7 +247,7 @@ fn projected_margin(price: f64, cost: f64, weight: f64, s: &ProfitMonitorSetting
     let commission = commission_rate_at(price, s);
     let damage = (cost + s.label_fee_cny + freight) * s.damage_rate;
     Some((price - cost - price * s.advertising_rate - damage - freight - price * commission
-        - price * s.logistics_commission_rate - s.label_fee_cny) / price)
+        - price * vat_share(s) - price * s.logistics_commission_rate - s.label_fee_cny) / price)
 }
 
 fn minimum_price_for_margin(cost: f64, weight: f64, current: f64, warning_percent: f64, s: &ProfitMonitorSettings, dimensions:Option<[f64;3]>) -> Option<(f64, f64)> {
@@ -352,13 +389,13 @@ mod reprice_tests {
 }
 
 #[tauri::command]
-pub async fn price_reprice_suggestions(skus: Vec<String>, target_margin: Option<f64>, state: State<'_, AppState>) -> Result<Vec<RepriceSuggestion>, String> {
+pub async fn price_reprice_suggestions(preserve_margin: Option<bool>, skus: Vec<String>, target_margin: Option<f64>, state: State<'_, AppState>) -> Result<Vec<RepriceSuggestion>, String> {
     let snapshot = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || price_reprice_suggestions_blocking(skus, target_margin, &snapshot))
+    tauri::async_runtime::spawn_blocking(move || price_reprice_suggestions_blocking(preserve_margin.unwrap_or(false),skus, target_margin, &snapshot))
         .await.map_err(|e| format!("利润试算任务异常：{e}"))?
 }
 
-fn price_reprice_suggestions_blocking(skus: Vec<String>, target_margin: Option<f64>, state: &AppState) -> Result<Vec<RepriceSuggestion>, String> {
+fn price_reprice_suggestions_blocking(preserve:bool, skus: Vec<String>, target_margin: Option<f64>, state: &AppState) -> Result<Vec<RepriceSuggestion>, String> {
     if target_margin.is_some_and(|v| !v.is_finite() || !(0.0..100.0).contains(&v)) { return Err("目标利润率必须在 0%（含）到 100%（不含）之间".into()); }
     let c = db(state)?;
     let data = build_data(&c, state)?;
@@ -366,6 +403,8 @@ fn price_reprice_suggestions_blocking(skus: Vec<String>, target_margin: Option<f
     if !data.is_cross_border { return Err("当前利润试算仅支持跨境模型；本土店不能套用跨境运费公式".into()); }
     let selected: std::collections::HashSet<&str> = skus.iter().map(String::as_str).collect();
     Ok(data.rows.into_iter().filter(|row| selected.contains(row.sku.as_str())).map(|row| {
+        let original = row.profit_margin.map(|m| m + vat_share(&settings));
+        let target_margin = if preserve { Some(original.unwrap_or(-1.) * 100.) } else { target_margin };
         let result = row.purchase_cost_cny.zip(row.weight_kg).zip(row.final_pricing_cny)
             .and_then(|((cost, weight), current)| match target_margin {
                 Some(target) => price_for_target_margin(cost, weight, current, target, &settings,row.dimensions_cm),
@@ -375,12 +414,13 @@ fn price_reprice_suggestions_blocking(skus: Vec<String>, target_margin: Option<f
             else if row.weight_kg.filter(|v| *v > 0.0).is_none() { "缺少重量" }
 
             else if row.final_pricing_cny.is_none() { "缺少最终定价" }
+            else if preserve && original.is_some_and(|m|m<0.) { "原利润率为负，请手动设定盈利目标" }
             else if result.is_none() { "阶梯费用或价格精度限制，无法在目标利润率上方 0.1 个百分点内定价" }
             else { "可试算；Ozon 活动限制和补贴需另行核验" };
         RepriceSuggestion {
             sku: row.sku, offer_id: row.offer_id, product_id: row.product_id,
             current_price_cny: row.final_pricing_cny,
-            current_margin: row.profit_margin,
+            original_margin: original, current_margin: row.profit_margin,
             suggested_price_cny: result.map(|v| v.0), projected_margin: result.map(|v| v.1),
             reason: reason.to_string(),
         }
@@ -545,7 +585,7 @@ fn build_data(c: &Connection, state: &AppState) -> Result<PriceIntelligenceData,
                 .map(|(((a, cost), shipping), loss)| {
                     a - cost - a * settings.advertising_rate - loss - shipping
                         - a * commission_rate.unwrap_or(settings.low_commission_rate)
-                        - a * settings.logistics_commission_rate - settings.label_fee_cny
+                        - a * vat_share(&settings) - a * settings.logistics_commission_rate - settings.label_fee_cny
                 });
             let margin = profit.zip(pricing).map(|(value, a)| value / a);
             Ok(PriceProfitRow {
@@ -572,6 +612,8 @@ fn build_data(c: &Connection, state: &AppState) -> Result<PriceIntelligenceData,
                 advertising_cny: advertising,
                 damage_cny: damage,
                 commission_cny: commission,
+                vat_cny: pricing.map(|p|p*settings.vat_rate/(1.+settings.vat_rate)),
+                return_vat_cny: pricing.map(|p|p*vat_share(&settings)*settings.taxed_return_rate),
                 logistics_commission_cny: logistics,
                 label_fee_cny: is_cross_border.then_some(settings.label_fee_cny),
                 profit_cny: profit,
@@ -594,7 +636,7 @@ fn build_data(c: &Connection, state: &AppState) -> Result<PriceIntelligenceData,
         label_fee_cny: settings.label_fee_cny,
         low_commission_rate: settings.low_commission_rate,
         high_commission_rate: settings.high_commission_rate,
-        logistics_commission_rate: settings.logistics_commission_rate,
+        vat_rate:settings.vat_rate, taxed_return_rate:settings.taxed_return_rate, logistics_commission_rate: settings.logistics_commission_rate,
         commission_threshold_cny: settings.commission_threshold_cny,
         commission_threshold_rub: settings.commission_threshold_rub,
     })
@@ -688,6 +730,8 @@ pub fn save_profit_monitor_settings(
         ("cross_profit_label_fee_cny", form.label_fee_cny),
         ("cross_profit_low_commission_rate", form.low_commission_rate),
         ("cross_profit_high_commission_rate", form.high_commission_rate),
+        ("cross_profit_vat_rate", form.vat_rate),
+        ("cross_profit_taxed_return_rate", form.taxed_return_rate),
         ("cross_profit_logistics_commission_rate", form.logistics_commission_rate),
         ("cross_profit_commission_threshold_rub", form.commission_threshold_rub),
     ] {

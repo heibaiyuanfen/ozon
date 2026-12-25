@@ -1,0 +1,28 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.54s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 16 tests
+test price_intelligence::tests::cross_border_freight_is_the_complete_freight ... ok
+test price_intelligence::reprice_tests::suggested_price_exceeds_warning_and_uses_full_cross_border_freight ... ok
+test price_intelligence::reprice_tests::custom_ad_rate_changes_margin_and_reprice_suggestion ... ok
+test price_intelligence::reprice_tests::unsupported_freight_weight_has_no_suggestion ... ok
+test price_intelligence::preserve_margin_across_commission_step ... ok
+test price_intelligence::reprice_tests::target_margin_prices_both_directions_and_keeps_target_price ... ok
+test price_intelligence::tests::lower_seller_price_is_pricing_basis ... ok
+test price_intelligence::tests::subsidy_is_non_negative ... ok
+test price_intelligence::vat_return_allocated_once ... ok
+test price_intelligence::reprice_tests::catalog_item_accepts_numeric_id_only ... ok
+test price_intelligence::reprice_tests::blank_catalog_id_does_not_hide_cached_id ... ok
+test price_intelligence::tests::price_monitor_only_accepts_products_in_current_shop_catalog ... ok
+test price_intelligence::tests::fixed_ruble_threshold_tracks_exchange_rate_without_rounding ... ok
+test price_intelligence::tests::commission_boundary_is_strict ... ok
+test price_intelligence::reprice_tests::target_margin_matches_exhaustive_cent_search_across_tariff_bands ... ok
+test price_intelligence::tests::fractional_cent_boundaries_and_suggestions_match_exhaustive_search ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 283 filtered out; finished in 0.11s
+

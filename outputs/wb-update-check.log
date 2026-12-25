@@ -1,0 +1,16 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Checking ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.40s
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.22s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 2 tests
+test wb_pricing::tests::price_changes_use_the_matching_endpoint_and_only_send_the_edited_field ... ok
+test wb_pricing::tests::price_history_tracks_changes_and_matches_only_the_requested_shop_and_size ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 297 filtered out; finished in 0.00s
+

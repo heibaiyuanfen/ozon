@@ -266,6 +266,7 @@ function Sidebar({
   const groupForPage = groups.find((group) => group.items.some(([key]) => key === page))?.id ?? "operations";
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ [groupForPage]: true });
   useEffect(() => setOpenGroups((old) => ({ ...old, [groupForPage]: true })), [groupForPage]);
+  const workspacePicker=useRef<HTMLDialogElement>(null);
   return (
     <aside className={`sidebar ${collapsed ? "collapsed" : ""}`}>
       <button className="sidebar-collapse" title={collapsed ? "展开导航栏" : "收起导航栏"} onClick={() => setCollapsed(!collapsed)}>
@@ -273,7 +274,7 @@ function Sidebar({
       </button>
       <button
         className="brand workspace-switch"
-        onClick={() => setWorkspace(workspace === "ozon" ? "wb" : workspace === "wb" ? "mercadolibre" : "ozon")}
+        title="选择工作区" aria-haspopup="dialog" onClick={()=>workspacePicker.current?.showModal()}
       >
         <div className="brand-mark">
           {modern ? <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
@@ -283,10 +284,16 @@ function Sidebar({
         <div>
           <b>{workspace === "ozon" ? "Ozon ERP" : workspace === "product_library" ? "产品库" : workspace === "wb" ? "WB ERP" : "美客多 ERP"}</b>
           <small>
-            {workspace === "ozon" ? "切换至 WB 工作区" : workspace === "wb" ? "切换至美客多工作区" : "返回 Ozon 工作区"}
+            切换工作区 ▾
           </small>
         </div>
       </button>
+      <dialog ref={workspacePicker} aria-label="选择工作区" onClick={e=>{if(e.target===e.currentTarget)workspacePicker.current?.close()}} style={{position:"fixed",inset:"72px auto auto 12px",margin:0,padding:0,border:"1px solid #334963",borderRadius:16,background:"#142740",boxShadow:"0 16px 44px #07172955"}}>
+        <div style={{width:210,padding:9,display:"grid",gap:4}}>
+          {([["ozon","Ozon ERP"],["wb","WB ERP"],["mercadolibre","美客多 ERP"],["product_library","产品库"]] as const).map(([key,name])=>
+            <button key={key} type="button" aria-pressed={workspace===key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",padding:"12px 14px",borderRadius:10,border:0,color:"#fff",background:workspace===key?"#305fe1":"#203651",cursor:"pointer"}} onClick={()=>{workspacePicker.current?.close();setWorkspace(key)}}>{name}{workspace===key?"  ✓":""}</button>)}
+        </div>
+      </dialog>
       <nav className="workspace-primary-nav">
         <button
           className={workspace === "product_library" ? "active" : ""}

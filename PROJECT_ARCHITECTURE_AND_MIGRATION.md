@@ -3179,3 +3179,9 @@ Ozon 单选多选、库存日销推算、整箱调整、按保存的采购单复
 
 ### 2026-12-24 导出归档
 按店铺和业务类型分目录，保留越库、直送。清单 outputs/archive-final.json。cargo check --locked、导出测试6通过2忽略、pnpm build、build-tauri-release.cmd 通过。覆盖核对时间大小SHA256，正式窗口 tauri.localhost 启动，未逐项实机导出。
+2026-12-25 跨境调价新增逐 SKU 还原加税前利润率，分档重算运费、佣金及税损，复用调价确认与校验。cargo check、16 项核价测试、pnpm build、Tauri Release 通过。根目录已覆盖，大小时间与 SHA256 一致，tauri.localhost 商品中心已验证预览倍率入口，未提交线上调价。
+价格与利润监控性能优化：50行分页、缓存表格和搜索索引、复用金额格式器，所选刷新每批25。cargo check、16项核价测试、pnpm build、Tauri Release通过。用户要求暂不关闭，未覆盖、未启动、未实机验收。
+WB 核价更新：按折后价保原利润率或目标利润率反推原价，加入税损及物流增量。cargo check、2项 wb_pricing 测试、计算样例、pnpm build、正式构建通过。已覆盖并核对 SHA256、大小、时间，tauri.localhost WB 核价页已打开，当前店铺无已同步商品，未验收实际改价弹窗或提交。
+WB 全店调价：CNY/RUB 反推、全店预览与提交前复核、历史延迟加载和40规格分页。cargo check、2项 WB 测试、CNY 样例及无效输入、pnpm build、Tauri release 通过。已覆盖并校验大小时间和 SHA256，tauri.localhost 验收全店调价、读取预览按钮与分页，未提交真实价格。
+WB 原价补税涨价与四工作区选择菜单。cargo check、WB 测试、无成本和零价样例、pnpm build、正式构建通过。已覆盖核对大小时间及 SHA256，tauri.localhost 已确认切换工作区入口和两种调价按钮。未执行线上改价或实测跨区跳转。
+Ozon 断点续改、批次展示与货损基数说明。cargo check、3项批量操作测试、pnpm build、正式构建通过。启动器已覆盖，时间大小SHA256核对一致，tauri.localhost 商品中心已验证续改及回执入口，未提交改价。

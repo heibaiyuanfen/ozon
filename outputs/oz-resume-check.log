@@ -1,0 +1,15 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.72s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 3 tests
+test cross_shop_bulk::tests::zero_stock_write_is_bound_to_offer_and_warehouse_without_a_previous_quantity ... ok
+test cross_shop_bulk::tests::multiplier_uses_base_price_and_rounds_to_cents ... ok
+test cross_shop_bulk::tests::stock_scope_rejects_previous_multi_warehouse_preview ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 296 filtered out; finished in 0.00s
+
