@@ -262,7 +262,13 @@ pub async fn inventory_apply(target: String,offer: String,plan: StockPlan,revisi
         match seller_post_once(&t,"/v2/products/stocks",&json!({"stocks":[{"offer_id":offer,"warehouse_id":plan.warehouse_id,"stock":plan.quantity}]})) {
             Ok(v)=>match stock_response(&v,&offer,plan.warehouse_id) {Ok(())=>{row.stock_status="success".into();row.message="平台已确认库存写入".into();},Err(e)=>{row.stock_status="failed".into();row.message=e;}},
             Err(e)=>{row.stock_status="uncertain".into();row.message=format!("结果待核对：{e}。请先检查后台库存，再决定重试。");}
-        }row.updated_at=now();inventory_save(&c,&row)?;Ok(row)
+        }
+        row.updated_at=now();
+        inventory_save(&c,&row)?;
+        if row.stock_status=="success" {
+            crate::product_journal::transfer_log(&owned,&row.target,&offer,"库存",&format!("仓库 {} → {}",plan.warehouse_id,plan.quantity))?;
+        }
+        Ok(row)
     }).await.map_err(|e|e.to_string())?
 }
 
@@ -647,6 +653,9 @@ pub async fn transfer_submit(id: String, state: State<'_, AppState>) -> Result<T
         }
         row.updated_at = now();
         save(&c, &row)?;
+        if let Some(task)=row.task_id {
+            crate::product_journal::transfer_log(&owned,&row.target,&row.offer,"商品",&format!("商品搬家已提交，任务 {task}，售价 {} {}",row.price,row.currency))?;
+        }
         Ok(row)
     })
     .await

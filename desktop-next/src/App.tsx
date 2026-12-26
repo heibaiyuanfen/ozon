@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { AdAdjustmentJournal } from "./AdAdjustmentJournal";
+import { ProductJournal } from "./ProductJournal";
 import { AdBudgetAnalysis, budgetAnalysis, budgetDefaults, type BudgetInputs } from "./AdBudgetAnalysis";
 import { OzonBidObservations } from "./OzonBidObservations";
 import {
@@ -255,7 +255,7 @@ function Sidebar({
   setCollapsed: (value: boolean) => void;
 }) {
   const groups: Array<{ id: string; label: string; icon: typeof LayoutDashboard; items: Array<[PageKey, string, typeof LayoutDashboard]> }> = [
-    { id: "operations", label: "经营管理", icon: LayoutDashboard, items: [["dashboard", "经营总览", LayoutDashboard], ["daily_tasks", "每日任务", ListTodo], ["procurement_board", "采购履约看板", LayoutDashboard], ["purchase_orders", "采购单添加", FilePlus2], ["contracts", "采购合同", FileText], ["orders", "订单中心", ShoppingBag], ["products", "商品中心", Box], ["fbs", "FBS 管理", Truck]] },
+    { id: "operations", label: "经营管理", icon: LayoutDashboard, items: [["dashboard", "经营总览", LayoutDashboard], ["daily_tasks", "每日任务", ListTodo], ["product_journal", "产品调整日志", FileText], ["procurement_board", "采购履约看板", LayoutDashboard], ["purchase_orders", "采购单添加", FilePlus2], ["contracts", "采购合同", FileText], ["orders", "订单中心", ShoppingBag], ["products", "商品中心", Box], ["fbs", "FBS 管理", Truck]] },
     { id: "marketing", label: "营销与洞察", icon: Target, items: [["growth_center", "增长中心", BarChart3], ["product_analysis", "产品分析", Target], ["selection_library", "选品资料库", Database], ["local_selection", "Ozon 本土选品", Target], ["new_product_profit", "新品利润测算", BarChart3], ["competitor_shop", "竞品店铺拆解", Store], ["advertising", "广告运营", Megaphone], ["promotions", "广告促销", BadgePercent], ["ad_experiments", "广告优化实验中心", Target], ["competitors", "竞品跟踪", PackageSearch]] },
     { id: "reports", label: "报表与利润", icon: BarChart3, items: [["price_intelligence", "价格与利润监控", BadgePercent], ["reports", "数据报告", BarChart3], ["monthly_profit", "月度盈亏", BarChart3], ["weekly_report", "经营周报", CalendarDays], ["cross_profit", "跨境店铺利润", BarChart3]] },
     { id: "inventory", label: "库存与供应链", icon: PackageSearch, items: [["inventory", "库存管理", PackageSearch], ["delivery_fee_query", "基础配送费查询", BadgeRussianRuble], ["freight_quotes", "物流询价配货表", Truck], ["packing", "补货装箱", FileText], ["supply", "约仓计划", Truck]] },
@@ -1349,7 +1349,6 @@ function Advertising({
   ] as const;
   const [module, setModule] = useState<(typeof modules)[number][0]>("campaigns");
   const [showCreate,setShowCreate]=useState(false);
-  const [showAdjustmentJournal, setShowAdjustmentJournal] = useState(false);
   const [createdId,setCreatedId]=useState("");
   const [campaignQuery, setCampaignQuery] = useState("");
   const [productQuery, setProductQuery] = useState("");
@@ -1496,13 +1495,7 @@ function Advertising({
             onClick={() => setModule(id)}>{label}</button>
         ))}
       </nav>
-      {module !== "series" && <RangeTabs days={days} setDays={setDays} customRange={customRange} setCustomRange={setCustomRange} dateLabel="广告统计"
-        actions={module === "campaigns" && <button type="button" className="ad-journal-toggle"
-          aria-expanded={showAdjustmentJournal} aria-controls="ad-adjustment-journal"
-          onClick={() => setShowAdjustmentJournal(open => !open)}>广告调整日志</button>} />}
-      {module === "campaigns" && showAdjustmentJournal &&
-        <AdAdjustmentJournal key={shopId} shopId={shopId} range={reportingRange}
-          today={iso(new Date())} campaigns={activityRows} monitorId={monitorId} />}
+      {module !== "series" && <RangeTabs days={days} setDays={setDays} customRange={customRange} setCustomRange={setCustomRange} dateLabel="广告统计" />}
       {module === "campaigns" && <>
       <section className="card ozon-selection-board">
         <div className="section-heading">
@@ -2319,6 +2312,7 @@ export function App() {
             {page === "selection_library" && <SelectionLibraryPage key={activeShop?.id} shopId={activeShop?.id || ""} />}{" "}
             {page === "competitor_shop" && <CompetitorShopPage key={activeShop?.id} />}{" "}
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
+            {page === "product_journal" && activeShop && <ProductJournal key={activeShop.id} shop={activeShop} />}
             {page === "daily_tasks" && <DailyTaskCenter key={activeShop?.id} />}
             {page === "contracts" && <PurchaseContractPage />}
             {page === "procurement_board" && <ProcurementBoard key={activeShop?.id} shopId={activeShop?.id || ""} />}{page === "purchase_orders" && <PurchaseOrderPage key={activeShop?.id} />}

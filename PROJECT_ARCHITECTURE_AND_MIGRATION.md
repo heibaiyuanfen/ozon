@@ -3185,3 +3185,26 @@ WB 核价更新：按折后价保原利润率或目标利润率反推原价，�
 WB 全店调价：CNY/RUB 反推、全店预览与提交前复核、历史延迟加载和40规格分页。cargo check、2项 WB 测试、CNY 样例及无效输入、pnpm build、Tauri release 通过。已覆盖并校验大小时间和 SHA256，tauri.localhost 验收全店调价、读取预览按钮与分页，未提交真实价格。
 WB 原价补税涨价与四工作区选择菜单。cargo check、WB 测试、无成本和零价样例、pnpm build、正式构建通过。已覆盖核对大小时间及 SHA256，tauri.localhost 已确认切换工作区入口和两种调价按钮。未执行线上改价或实测跨区跳转。
 Ozon 断点续改、批次展示与货损基数说明。cargo check、3项批量操作测试、pnpm build、正式构建通过。启动器已覆盖，时间大小SHA256核对一致，tauri.localhost 商品中心已验证续改及回执入口，未提交改价。
+### 2026-12-15 本机更新 0ccece1
+- cargo check --locked、Rust 测试（282 通过、11 忽略）、OGR 测试（6 通过）、pnpm build 和 build-tauri-release.cmd 均通过。
+- 已覆盖根目录启动器并启动，确认 tauri.localhost 内嵌页面加载。大小 38,026,240 字节、修改时间和 SHA-256 与本机 Release 一致，C1AF2C0CE14FE7BC664195C66A03409865D635BE3E61E252556538044B06DD15。
+
+### 2026-12-16 本机更新 b255846
+- cargo check --locked、Rust 测试（282 通过、11 忽略）、OGR 测试（8 通过）、pnpm build 和 build-tauri-release.cmd 均通过。
+- 已覆盖根目录启动器并启动，确认 tauri.localhost 加载。大小 38,104,064 字节、修改时间和 SHA-256 与本机 Release 一致，03390524A0A8FAF804AA675F881C324EEC79787B21579D051122C71D5447B16C。
+
+### 本机更新 d42babf
+- 保留两侧交付日志。cargo check --locked、cargo test --locked（283 通过、12 忽略）、pnpm build 和 build-tauri-release.cmd 均成功。
+- 已覆盖并启动根目录程序，大小 38,272,512 字节、修改时间及 SHA-256 与 Release 一致，D8D5CEC36B0221FF19E67748C67A845CAF1011C8C6AED80A45E927A6EC0B866F。
+- 已确认 tauri.localhost 内嵌经营总览和切换经典外观按钮。未实测补货、箱唛、配送费与 Excel 导出。
+
+### 本机更新 a2d56ac
+- 保留两侧交付日志。cargo check --locked、cargo test --locked（285 通过、12 忽略）、pnpm build 和 build-tauri-release.cmd 均成功。
+- 已覆盖并启动根目录程序，大小 38,400,512 字节、修改时间及 SHA-256 与 Release 一致，F5E1421EF1B2F3CA3EA101EAC1A658C127C40BCF2F10DC1BD4D8D97D8E92EDE0。
+- 已确认 tauri.localhost 内嵌经营总览显示店铺余额和现金流快照，未实际导出文件验证归档路径。
+
+### 2026-12-26 产品调整日志
+- 经营管理新增按 Ozon 店铺查看的产品调整日志，接入广告历史、调价、促销、成本、条码、库存及商品搬家。支持手工补记、备注和 JSON 合并导入导出。
+- 改版后分行显示商品名称与编号，突出价格和预算变化。cargo check --locked、Rust 测试（289 通过、12 忽略）、pnpm build 和 build-tauri-release.cmd 均通过。
+- 已覆盖并启动根目录 EXE，大小 38,458,368 字节、修改时间及 SHA-256 与 Release 一致，4D6E51CB4B9243C7944AC8737E2229579585BB9BA27F333C104930D3347BC225。
+- 已确认 tauri.localhost 内嵌页面及日志入口。改版前已见广告和价格历史，改版后截图验收因 Esc 中止，未实测文件导入导出。

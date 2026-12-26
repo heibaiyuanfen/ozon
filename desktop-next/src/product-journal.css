@@ -1,0 +1,67 @@
+.product-journal { padding: 20px; overflow: auto; }
+.product-journal header, .journal-filters, .product-journal fieldset, .product-journal footer {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.product-journal header div { margin-right: auto; }
+.product-journal h2 { margin: 0 0 5px; }
+.product-journal input, .product-journal select, .product-journal textarea {
+  border: 1px solid #ced9e9; border-radius: 7px; padding: 9px; background: white; color: #213453;
+}
+.product-journal input[type=search] { min-width: 260px; flex: 1; }
+.product-journal fieldset { border: 1px solid #dbe5f1; border-radius: 9px; }
+.product-journal fieldset label { display: grid; gap: 6px; }
+.product-journal td, .product-journal p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.product-journal td:nth-child(4) { width: 30%; }
+.product-journal td:nth-child(6) { width: 18%; }
+.product-journal td:nth-child(2), .product-journal td:last-child { white-space: nowrap; }
+.product-journal footer { margin-top: 16px; justify-content: center; }
+.product-journal label.outline-button { cursor: pointer; }
+
+.product-journal.card { padding: 0; border-radius: 16px; color: #20324e; }
+.product-journal header { padding: 24px 26px 20px; margin: 0; }
+.product-journal h2 { font-size: 21px; letter-spacing: -.4px; }
+.product-journal small { display: block; color: #667993; font-size: 12px; margin-top: 5px; }
+.product-journal button, .product-journal label.outline-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: #fff; border: 1px solid #d8e2f0; color: #334b6a; font: inherit;
+  font-size: 13px; font-weight: 550; padding: 0 13px; height: 37px; border-radius: 9px;
+  cursor: pointer; white-space: nowrap;
+}
+.product-journal button:hover, .product-journal label.outline-button:hover { background: #eff5ff; color: #1859cb; }
+.product-journal button.dark-button, .product-journal button[type=submit] { color: white; background: #245ddd; border-color: #245ddd; }
+.product-journal button:disabled { opacity: .5; cursor: default; }
+.product-journal svg { width: 16px; height: 16px; stroke-width: 1.8; }
+.product-journal .journal-filters { padding: 0 26px 20px; margin: 0; color: #5b6e89; font-size: 13px; }
+.journal-search { position: relative; flex: 1; min-width: 250px; }
+.journal-search svg { position: absolute; left: 12px; top: 11px; color: #8192aa; }
+.product-journal .journal-search input { width: 100%; min-width: 0; padding-left: 36px; }
+.product-journal .journal-filters input, .product-journal .journal-filters select { height: 38px; background: #f7f9fc; border-color: #dfe7f1; font-size: 13px; }
+.product-journal table { min-width: 940px; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.product-journal th, .product-journal td { padding: 16px 12px; text-align: left; border-bottom: 1px solid #e9eef5; }
+.product-journal th { padding-block: 12px; font-size: 12px; color: #526784; background: #f3f6fa; }
+.product-journal td { font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.product-journal td:first-child, .product-journal th:first-child { padding-left: 26px; width: 135px; }
+.product-journal th:nth-child(2) { width: 85px; }
+.product-journal th:nth-child(3) { width: 19%; }
+.product-journal th:nth-child(4), .product-journal td:nth-child(4) { width: 29%; }
+.product-journal th:nth-child(5) { width: 100px; }
+.product-journal th:last-child { width: 106px; }
+.product-journal td:nth-child(6) { width: auto; color: #637791; }
+.product-journal tr:hover td { background: #f8fbff; }
+.product-journal tbody tr:last-child td { border-bottom: 0; }
+.product-journal td button { height: 31px; color: #245ddd; background: #f2f6ff; border-color: transparent; padding: 0 10px; }
+.product-journal td button svg { width: 14px; }
+.journal-type, .journal-status { display: inline-flex; align-items: center; white-space: nowrap; font-size: 12px; font-weight: 550; }
+.journal-type { padding: 4px 10px; border-radius: 7px; background: #eef2f7; color: #516680; }
+.journal-type[data-type="广告"] { color: #315ec8; background: #eaf1ff; }
+.journal-type[data-type="价格"] { color: #7845b6; background: #f3edff; }
+.journal-status { gap: 6px; color: #667993; }
+.journal-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.journal-status:is([data-status="success"],[data-status="verified"],[data-status="已保存"]) { color: #118260; }
+.journal-status:is([data-status="failed"],[data-status="rejected"]) { color: #b73342; }
+.journal-change { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.journal-change span, .journal-change svg { color: #70839d; }
+.journal-change strong { color: #173f86; }
+.product-journal form, .product-journal > p { margin: 0 26px 18px; }
+.product-journal fieldset { padding: 16px; background: #f8faff; }
+.product-journal fieldset label:has(textarea) { flex: 1; min-width: 200px; }

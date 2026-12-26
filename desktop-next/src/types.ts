@@ -2,6 +2,7 @@ export type PageKey =
   | "dashboard"
   | "orders"
   | "products"
+  | "product_journal"
   | "advertising"
   | "promotions"
   | "ad_experiments"

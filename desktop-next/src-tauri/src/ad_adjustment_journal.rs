@@ -37,6 +37,11 @@ fn open_journal(state: &AppState, shop_id: &str) -> Result<Connection, String> {
         return Err("店铺已切换，请重新打开广告调整日志".into());
     }
     let conn = db(&snapshot)?;
+    ensure(&conn)?;
+    Ok(conn)
+}
+
+pub(crate) fn ensure(conn:&Connection)->Result<(),String>{
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS ad_adjustment_journal (
             id INTEGER PRIMARY KEY,
@@ -52,7 +57,7 @@ fn open_journal(state: &AppState, shop_id: &str) -> Result<Connection, String> {
         );",
     )
     .map_err(|e| e.to_string())?;
-    Ok(conn)
+    Ok(())
 }
 
 fn date(value: &str) -> Result<NaiveDate, String> {

@@ -218,6 +218,7 @@ fn write_stock(c: &Connection, offer: &str, warehouse: i64, quantity: i64) -> Re
     if row["updated"] != true || row["errors"].as_array().is_some_and(|a| !a.is_empty()) {
         return Err(format!("平台未确认更新：{}", row));
     }
+    crate::product_journal::log(c,"库存",offer,&format!("仓库 {warehouse} → {quantity}"))?;
     Ok(())
 }
 #[tauri::command]

@@ -21,6 +21,7 @@ mod competitor_capture;
 mod contracts;
 mod daily_tasks;
 mod ad_adjustment_journal;
+mod product_journal;
 mod freight_quotes;
 mod insights;
 mod listing;
@@ -1430,6 +1431,7 @@ pub(crate) fn db(state: &AppState) -> Result<Connection, String> {
     competitor_shop::ensure(&c)?;
     competitor_capture::ensure(&c)?;
     ad_attribution::ensure(&c)?;
+    product_journal::install(&c)?;
     Ok(c)
 }
 pub(crate) fn background_state(state: &AppState) -> Result<AppState, String> {
@@ -3580,6 +3582,7 @@ async fn create_cpc_campaign(shop_id:String, title:String, weekly_budget_rub:f64
               "placement":placement,"productAutopilotStrategy":strategy,"autoIncreasePercent":0}))?;
         let id=json_text(response.get("campaignId"));
         if id.is_empty() {return Err("Ozon 未返回活动 ID，请刷新活动清单核对".into());}
+        product_journal::log(&c,"广告",&id,&format!("新建 CPC 广告 {title}，周预算 ₽{weekly_budget_rub}"))?;
         Ok(id)
     }).await.map_err(|e|e.to_string())?
 }
@@ -3799,7 +3802,10 @@ fn save_product_barcodes(
     }
     let barcodes = normalize_product_barcodes(barcodes)?;
     let encoded = serde_json::to_string(&barcodes).map_err(|e| e.to_string())?;
-    let changed = db(&state)?
+    let c=db(&state)?;
+    let tx=c.unchecked_transaction().map_err(|e|e.to_string())?;
+    let before:String=tx.query_row("SELECT coalesce(barcodes_json,'') FROM products WHERE sku=?1",[sku],|r|r.get(0)).map_err(|e|e.to_string())?;
+    let changed = tx
         .execute(
             "UPDATE products SET barcodes_json=?1,updated_at=CURRENT_TIMESTAMP WHERE sku=?2",
             params![encoded, sku],
@@ -3808,6 +3814,10 @@ fn save_product_barcodes(
     if changed == 0 {
         return Err("未找到对应商品，条形码未保存".into());
     }
+    if before!=encoded {
+        product_journal::log(&tx,"条码",sku,&format!("{before} → {encoded}"))?;
+    }
+    tx.commit().map_err(|e|e.to_string())?;
     Ok(barcodes.len())
 }
 
@@ -14624,6 +14634,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ogr_sheet,
+            product_journal::product_journal,
+            product_journal::edit_product_journal,
+            product_journal::import_product_journal,
+            product_journal::export_product_journal,
             ad_adjustment_journal::list_ad_adjustments,
             ad_adjustment_journal::save_ad_adjustment,
             ad_adjustment_journal::save_ad_adjustment_remark,
