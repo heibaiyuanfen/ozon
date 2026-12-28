@@ -3,6 +3,8 @@ import { BarChart, LineChart, PieChart } from "echarts/charts";
 import {
   DataZoomComponent,
   GridComponent,
+  MarkLineComponent,
+  MarkAreaComponent,
   LegendComponent,
   TitleComponent,
   TooltipComponent,
@@ -15,6 +17,8 @@ use([
   PieChart,
   DataZoomComponent,
   GridComponent,
+  MarkLineComponent,
+  MarkAreaComponent,
   LegendComponent,
   TitleComponent,
   TooltipComponent,

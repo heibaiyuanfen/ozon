@@ -123,7 +123,7 @@ export interface DashboardData {
   adOrders: number;
   conversionRate: number | null;
   trend: Array<{
-    day: string;
+    day: string; adMissing?:boolean; adEstimated?:boolean;
     revenue: number;
     units: number;
     adSpend: number;
@@ -288,6 +288,7 @@ export interface CampaignActionLog {
 export interface CampaignPreviewProduct { sku: string; offerId?: string; name?: string; imageUrl?: string; impressions?: number; clicks?: number; orders?: number; spend?: number; revenue?: number; }
 
 export interface CampaignMonitorData {
+  priceEvents?:Array<{id:number;sku:string;day:string;before:number;after:number;currency:string}>;
   id: string;
   name: string;
   state: string;
@@ -948,7 +949,7 @@ export interface ProductDetail {
   offerId: string;
   name: string;
   trend: Array<{
-    day: string;
+    day: string; adMissing?:boolean; adEstimated?:boolean;
     units: number;
     revenue: number;
     adSpend: number;

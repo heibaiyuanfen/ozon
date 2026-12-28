@@ -49,3 +49,9 @@
 }
 .local-selection-table td:nth-child(1) { min-width: 195px; }
 .local-selection-table td:nth-child(2) { min-width: 240px; }
+
+.profit-picture{display:flex;align-items:center;gap:10px;min-height:62px}
+.profit-picture-button{display:flex;align-items:center;gap:12px;background:#f5f8ff;border:1px dashed #afc5e6;border-radius:12px;color:#285ca7;padding:6px 14px;cursor:pointer;font-size:13px;text-align:left}
+.profit-picture-button img,.profit-picture-button>span:first-child{width:52px;height:52px;object-fit:contain;border-radius:8px;background:white;display:grid;place-items:center;font-size:24px}
+.profit-picture-button small{display:block;font-size:11px;color:#657b99;margin-top:4px}
+.profit-picture:focus-within .profit-picture-button,.profit-picture-button:hover{border-color:#2868dc;background:#eaf2ff}

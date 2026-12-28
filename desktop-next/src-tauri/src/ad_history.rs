@@ -198,6 +198,25 @@ pub(super) fn sync(
     sync_with_refresh(c, token, from, to, names, log_id, false)
 }
 
+pub(super) const SPEND_GAPS: &str = "
+SELECT a.day, a.campaign_id FROM ad_daily a
+LEFT JOIN campaigns c ON c.campaign_id=a.campaign_id
+LEFT JOIN ad_daily detail ON detail.campaign_id=a.campaign_id AND detail.day=a.day AND detail.sku<>''
+WHERE a.sku='' AND a.day BETWEEN ?1 AND ?2
+AND (lower(COALESCE(c.payment_type,'')) IN ('cpc','') OR lower(c.payment_type) LIKE '%click%')
+GROUP BY a.day,a.campaign_id,a.spend
+HAVING ABS(ABS(a.spend)-COALESCE(SUM(ABS(detail.spend)),0))>0.01";
+
+pub(super) fn repair_gaps(c:&mut Connection, token:&str, from:&str, to:&str, names:&HashMap<String,String>, log_id:i64)->Result<i64,String>{
+    let range:(Option<String>,Option<String>)=c.query_row(
+        &format!("SELECT MIN(day),MAX(day) FROM ({SPEND_GAPS})"),params![from,to],|r|Ok((r.get(0)?,r.get(1)?))
+    ).map_err(|e|e.to_string())?;
+    if let (Some(start),Some(end))=range {
+        return sync_with_refresh(c,token,&start,&end,names,log_id,true);
+    }
+    Ok(0)
+}
+
 pub(super) fn sync_with_refresh(
     c: &mut Connection,
     token: &str,

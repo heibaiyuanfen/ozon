@@ -118,3 +118,26 @@
 .ozon-selection-chart { width: 100%; height: 340px; margin-top: 16px; }
 
 .ozon-create-campaign label{display:grid;gap:6px}.ozon-create-campaign input,.ozon-create-campaign select{padding:8px;border:1px solid #dbe4f2;border-radius:7px}
+
+.review-nodes{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0}
+.review-nodes button,.review-log button{font:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;color:#334966;background:#f4f7fc;border:1px solid #e1e9f5;border-radius:10px;padding:9px 14px}
+.review-nodes button span,.review-log time{color:#667c9b;font-variant-numeric:tabular-nums}
+.review-log{display:grid;gap:6px;margin-top:14px}
+.review-log button{display:grid;grid-template-columns:110px 58px 1fr auto;text-align:left;background:white;min-height:45px}
+.review-log button span:last-child{color:#2464db;font-size:12px}
+.review-log button:hover,.review-nodes button:hover,.review-log button[aria-pressed=true],.review-nodes button[aria-pressed=true]{background:#e9f1ff;border-color:#adc9fc;color:#164eaa}
+.review-log button b{font-weight:550}
+@media(max-width:680px){.review-log button{grid-template-columns:1fr auto}.review-log button b{overflow-wrap:anywhere}}
+
+.review-summary{display:grid;gap:12px;padding:12px 16px 4px;max-width:100%;box-sizing:border-box}
+.review-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.review-pair-title{grid-column:1/-1;color:#263a59;font-weight:600;font-size:13px}
+.review-before,.review-after{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;border-radius:10px;padding:12px 14px;font-size:13px;color:#263a59;font-variant-numeric:tabular-nums;line-height:1.55}
+.review-before{background:#fff5ee;border-left:3px solid #d77945}
+.review-after{background:#ecfaf5;border-left:3px solid #1b9a77}
+.review-before strong{color:#a54a21}
+.review-after strong{color:#08765a}
+.review-pair span{white-space:nowrap}
+@media(max-width:680px){.review-pair{grid-template-columns:1fr}}
+
+.review-change{display:block;font-weight:500;color:#385477;margin-top:6px;white-space:normal!important;line-height:1.7}

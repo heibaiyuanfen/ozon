@@ -372,9 +372,9 @@ pub(crate) fn write_xlsx(path: &Path, sheet: String) -> Result<(), String> {
 }
 
 fn write_xlsx_extra(path: &Path, sheet: String, extras: Vec<(String,String)>) -> Result<(), String> {
-    write_named_book(path,sheet,extras,"月报")
+    write_named_book(path,sheet,extras,"月报",vec![])
 }
-fn write_named_book(path:&Path,sheet:String,extras:Vec<(String,String)>,title:&str)->Result<(),String>{
+fn write_named_book(path:&Path,sheet:String,extras:Vec<(String,String)>,title:&str,images:Vec<String>)->Result<(),String>{
     let styles = r#"<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="₽#,##0.00;[Red]-₽#,##0.00"/><numFmt numFmtId="165" formatCode="0.00%"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Microsoft YaHei"/></font><font><b/><sz val="20"/><color rgb="FF0B1F3A"/><name val="Microsoft YaHei"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Microsoft YaHei"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDF4FF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF246BFD"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFDDE5F0"/></left><right style="thin"><color rgb="FFDDE5F0"/></right><top style="thin"><color rgb="FFDDE5F0"/></top><bottom style="thin"><color rgb="FFDDE5F0"/></bottom></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="0" fillId="2" borderId="1"/><xf numFmtId="0" fontId="2" fillId="3" borderId="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1"/><xf numFmtId="0" fontId="0" fillId="2" borderId="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>"#;
     let parts=[("[Content_Types].xml",r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>"#.to_string()),("_rels/.rels",r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#.to_string()),("xl/workbook.xml",r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="月报" sheetId="1" r:id="rId1"/></sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>"#.to_string()),("xl/_rels/workbook.xml.rels",r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#.to_string()),("xl/styles.xml",styles.to_string()),("xl/worksheets/sheet1.xml",sheet)];
     let mut parts = parts.into_iter().map(|(n,d)|(n.to_string(),d)).collect::<Vec<_>>();
@@ -388,6 +388,30 @@ fn write_named_book(path:&Path,sheet:String,extras:Vec<(String,String)>,title:&s
         parts[3].1=parts[3].1.replace("</Relationships>",&format!("<Relationship Id=\"rId{rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{number}.xml\"/></Relationships>"));
         parts.push((format!("xl/worksheets/sheet{number}.xml"),xml));
     }
+    let mut media=Vec::new();
+    if images.iter().any(|x|!x.is_empty()){
+        use base64::Engine;
+        let mut drawing=String::from(r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#);
+        let mut rels=String::from(r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#);
+        for (index,image) in images.iter().enumerate(){
+            if image.is_empty(){continue}
+            let encoded=image.strip_prefix("data:image/jpeg;base64,").ok_or("产品图片格式错误")?;
+            if encoded.len()>500000{return Err("产品图片过大".into())}
+            let bytes=base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|e|e.to_string())?;
+            if !bytes.starts_with(&[255,216,255]){return Err("产品图片损坏".into())}
+            let id=index+1;
+            let row=index+6;
+            media.push((format!("xl/media/product{id}.jpeg"),bytes));
+            rels+=&format!(r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/product{id}.jpeg"/>"#);
+            drawing+=&format!(r#"<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>95250</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="952500" cy="952500"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="{id}" name="产品图片 {id}"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId{id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>"#);
+        }
+        parts[0].1=parts[0].1.replace("</Types>",r#"<Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>"#);
+        let sheet=parts.iter_mut().find(|p|p.0=="xl/worksheets/sheet1.xml").ok_or("缺少投资摘要")?;
+        sheet.1=sheet.1.replace("</worksheet>",r#"<drawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></worksheet>"#);
+        parts.push(("xl/worksheets/_rels/sheet1.xml.rels".into(),r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#.into()));
+        parts.push(("xl/drawings/drawing1.xml".into(),drawing+"</xdr:wsDr>"));
+        parts.push(("xl/drawings/_rels/drawing1.xml.rels".into(),rels+"</Relationships>"));
+    }
     let mut zip = zip::ZipWriter::new(fs::File::create(path).map_err(|e| e.to_string())?);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
@@ -395,6 +419,7 @@ fn write_named_book(path:&Path,sheet:String,extras:Vec<(String,String)>,title:&s
         zip.start_file(name, options).map_err(|e| e.to_string())?;
         zip.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
     }
+    for (name,bytes) in media {zip.start_file(name,options).map_err(|e|e.to_string())?;zip.write_all(&bytes).map_err(|e|e.to_string())?;}
     zip.finish().map_err(|e| e.to_string())?;
     Ok(())
 }

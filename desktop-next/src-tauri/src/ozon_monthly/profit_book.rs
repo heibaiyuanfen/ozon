@@ -88,7 +88,11 @@ pub(crate) fn write_profit(
     path: &Path,
     headers: Vec<String>,
     rows: Vec<Vec<Value>>,
+    images: Vec<String>,
+    boxes:Vec<Option<u64>>,
 ) -> Result<(), String> {
+    if !boxes.is_empty() && boxes.len()!=rows.len(){return Err("箱数与商品数量不一致".into());}
+    if !images.is_empty() && images.len()!=rows.len(){return Err("图片数量与商品数量不一致".into());}
     if headers.len() != 51
         || rows.is_empty()
         || rows.len() > 100000
@@ -128,6 +132,20 @@ pub(crate) fn write_profit(
         }
         t += "</row>"
     }
+    let mut totals=[0.;12];
+    let mut present=[false;12];
+    let mut plan=start(3,&[32,14,14,16,18,18,18,18,18,18,18,16]);
+    plan+=&row(1,36);
+    plan+=&txt("A1",1,"  04    采购计划 / 整批售完测算");
+    plan+="</row>";
+    plan+=&row(2,26);
+    plan+=&txt("A2",4,"  计划投入 = 采购价＋头程 · 净回款 = 预计回款－税费－回款费 · 仅汇总已填箱数的商品");
+    plan+="</row>";
+    plan+=&row(3,32);
+    for (i,label) in ["商品名称","计划箱数","每箱件数","采购件数","采购货款 ¥","头程 ₽","计划投入 ₽","销售额 ₽","预计回款 ₽","净回款 ₽","计划利润 ₽","ROI %"].iter().enumerate(){
+        plan+=&txt(&format!("{}3",col(i)),3,label);
+    }
+    plan+="</row>";
     let mut w = vec![19; 51];
     w[0] = 33;
     let mut d = start(4, &w);
@@ -186,7 +204,7 @@ pub(crate) fn write_profit(
     }
     a += "</row>";
     a += &row(5, 25);
-    a+=&txt("A5",4,"  图片请插入 A 列单元格内   ·   在「测算明细」修改黄色参数   ·   均值仅统计有效数值，预测结果不代表实际收益");
+    a+=&txt("A5",4,"  产品图片显示在 A 列   ·   在「测算明细」修改黄色参数   ·   均值仅统计有效数值，预测结果不代表实际收益");
     a += "</row>";
     a += &row(6, 28);
     for (i, h) in [
@@ -237,6 +255,37 @@ pub(crate) fn write_profit(
     for (i, r) in rows.iter().enumerate() {
         let n = i + 5;
         let m = n + 2;
+        let p=i+4;
+        let box_count=boxes.get(i).copied().flatten().filter(|v|*v>0);
+        let units=box_count.zip(r[42].as_f64()).filter(|(_,v)|*v>0.&&v.fract()==0.).map(|(b,v)|b as f64*v);
+        let amount=|index:usize|units.zip(r[index].as_f64()).map(|(q,v)|q*v);
+        let invested=amount(8).zip(amount(9)).map(|(a,b)|a+b);
+        let net=invested.zip(amount(2)).map(|(a,b)|a+b);
+        plan+=&row(p,38);
+        plan+=&num(&format!("A{p}"),14,&r[0],&format!("'测算明细'!A{n}"));
+        plan+=&num(&format!("B{p}"),9,&Value::from(box_count),"");
+        plan+=&num(&format!("C{p}"),9,&r[42],&format!(r#"IF(ISNUMBER('测算明细'!AQ{n}),'测算明细'!AQ{n},"")"#));
+        plan+=&num(&format!("D{p}"),9,&Value::from(units),&format!(r#"IF(AND(COUNT(B{p}:C{p})=2,MIN(B{p}:C{p})>0,INT(B{p})=B{p},INT(C{p})=C{p}),B{p}*C{p},"")"#));
+        let mut cells=Vec::new();
+        for (column,source,index) in [("E","Z",25),("F","J",9),("H","B",1),("I","F",5),("K","C",2)]{
+            let x=format!("'测算明细'!{source}{n}");
+            cells.push((column,format!(r#"IF(COUNT(D{p},{x})=2,D{p}*{x},"")"#),amount(index)));
+        }
+        cells.extend([
+            ("G",format!(r#"IF(COUNT('测算明细'!I{n}:J{n},D{p})=3,D{p}*SUM('测算明细'!I{n}:J{n}),"")"#),invested),
+            ("J",format!(r#"IF(COUNT(G{p},K{p})=2,G{p}+K{p},"")"#),net),
+            ("L",format!(r#"IF(AND(ISNUMBER(K{p}),ISNUMBER(G{p}),G{p}>0),K{p}/G{p},"")"#),amount(2).zip(invested).filter(|(_,x)|*x>0.).map(|(a,b)|a/b))
+        ]);
+        cells.sort_by_key(|x|x.0);
+        for (index,value) in [(1,box_count.map(|v|v as f64)),(3,units)]{
+            if let Some(v)=value {totals[index]+=v;present[index]=true;}
+        }
+        for (key,expr,value) in cells{
+            let index=(key.as_bytes()[0]-b'A') as usize;
+            if let Some(v)=value {totals[index]+=v;present[index]=true;}
+            plan+=&num(&format!("{key}{p}"),if key=="L"{6}else{7},&Value::from(value),&expr);
+        }
+        plan+="</row>";
         d += &row(n, 38);
         for (j, v) in r.iter().enumerate() {
             let k = col(j);
@@ -305,6 +354,19 @@ pub(crate) fn write_profit(
         }
         a += "</row>";
     }
+    let total=count+4;
+    plan+=&row(total,32);
+    plan+=&txt(&format!("A{total}"),2,"合计");
+    for key in ["B","D","E","F","G","H","I","J","K"]{
+        let range=format!("{key}4:{key}{}",total-1);
+        let idx=(key.as_bytes()[0]-b'A') as usize;
+        let cached=if present[idx]{Value::from(totals[idx])}else{Value::Null};
+        plan+=&num(&format!("{key}{total}"),if idx==1||idx==3{9}else{7},&cached,&format!(r#"IF(COUNT({range})=0,"",SUM({range}))"#));
+    }
+    let roi=if present[10]&&totals[6]>0.{Value::from(totals[10]/totals[6])}else{Value::Null};
+    plan+=&num(&format!("L{total}"),6,&roi,&format!(r#"IF(AND(ISNUMBER(K{total}),ISNUMBER(G{total}),G{total}>0),K{total}/G{total},"")"#));
+    plan+="</row>";
+    let plan=end(plan,&format!("A3:L{}",total-1),&["A1:L1","A2:L2"],&format!("K4:K{total}"));
     let summary = end(
         a,
         &format!("A6:I{last}"),
@@ -327,12 +389,14 @@ pub(crate) fn write_profit(
         summary,
         vec![
             ("测算明细".into(), detail),
+            ("采购计划".into(),plan),
             (
                 "配送费率".into(),
                 end(t, &format!("A2:C{}", rates.len() + 2), &["A1:C1"], ""),
             ),
         ],
         "投资摘要",
+        images,
     )
 }
 #[test]
@@ -356,8 +420,17 @@ fn profit_export_multiple() {
     b[0] = "产品二".into();
     b[12] = 23.into();
     b[23] = "手动".into();
-    write_profit(&path, vec!["测试".into(); 51], vec![r, b]).unwrap();
+    write_profit(&path, vec!["测试".into(); 51], vec![r, b],vec![],vec![Some(2),None]).unwrap();
     let mut book = zip::ZipArchive::new(std::fs::File::open(&path).unwrap()).unwrap();
+    let mut plan=String::new();
+    std::io::Read::read_to_string(&mut book.by_name("xl/worksheets/sheet3.xml").unwrap(),&mut plan).unwrap();
+    let mut last=0;
+    for label in ["A4","B4","C4","D4","E4","F4","G4","H4","I4","J4","K4","L4"]{
+        let index=plan.find(&format!("r=\"{label}\"")).unwrap();
+        assert!(index>last);
+        last=index;
+    }
+    assert!(plan.contains(r#"r="B4" s="9" t="n"><v>2</v>"#));
     let mut xml = String::new();
     std::io::Read::read_to_string(
         &mut book.by_name("xl/worksheets/sheet2.xml").unwrap(),

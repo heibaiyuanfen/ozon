@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import {recent,Review,ReviewContext,useMarkers,useReview} from "./AdjustmentReview";
+
 import { ProductJournal } from "./ProductJournal";
 import { AdBudgetAnalysis, budgetAnalysis, budgetDefaults, type BudgetInputs } from "./AdBudgetAnalysis";
 import { OzonBidObservations } from "./OzonBidObservations";
@@ -103,6 +105,7 @@ import {
 import { AdvertisingSeriesPanel } from "./AdvertisingSeriesPanel";
 import { ProductInsights } from "./ProductInsights";
 import { LocalWeeklyReportPage } from "./LocalWeeklyReportPage";
+import {SelectionReport} from "./SelectionReport";
 import { NewProductProfitPage } from "./NewProductProfitPage";
 import { LocalSelectionPage } from "./LocalSelectionPage";
 import { SelectionLibraryPage } from "./SelectionLibraryPage";
@@ -516,10 +519,12 @@ function TrendChart({
   showTacos?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const markers=useMarkers(data.map(x=>({...x,spend:x.adSpend})));
   useEffect(() => {
     const el = container.current;
     if (!el) return;
     const chart = echarts.init(el);
+    chart.on("click",markers.click);
     chart.setOption({
       grid: { left: showTacos ? 78 : 20, right: 125, top: 46, bottom: 28, containLabel: true },
       tooltip: { trigger: "axis" },
@@ -554,7 +559,7 @@ function TrendChart({
       },
       series: [
         {
-          name: "销售额",
+          ...markers.options, name: "销售额",
           type: "line",
           smooth: true,
           symbol: "none",
@@ -574,7 +579,7 @@ function TrendChart({
           smooth: true,
           symbol: "none",
           yAxisIndex: 1,
-          data: data.map((x) => x.adSpend),
+          data: data.map((x) => "hasAds" in x && !x.hasAds ? null : x.adSpend),
           lineStyle: { color: "#f39a32", width: 2 },
         },
         ...(showTacos ? [{
@@ -596,8 +601,8 @@ function TrendChart({
       window.removeEventListener("resize", resize);
       chart.dispose();
     };
-  }, [data, showTacos]);
-  return <div ref={container} className="chart" />;
+  }, [data, showTacos,markers]);
+  return <>{markers.summary}<div ref={container} className="chart" /></>;
 }
 
 type OverviewScope = { kind: "products" | "series"; id: string; name: string };
@@ -610,7 +615,7 @@ function summarizeOverview(rows: OverviewScopeDay[]) {
   const total = (metric: "units" | "revenue" | "adSpend" | "adRevenue" | "adOrders" | "clicks" | "impressions" | "returns" | "cancellations") =>
     rows.reduce((sum, row) => sum + (row[metric] ?? 0), 0);
   const hasSales = rows.some((row) => row.hasSales);
-  const hasAds = rows.some((row) => row.hasAds);
+  const hasAds = rows.some(row => row.hasAds) && rows.every(row => !row.hasSales || row.hasAds);
   const revenue = total("revenue"), units = total("units"), spend = total("adSpend"), adRevenue = total("adRevenue");
   const ratio = (ready: boolean, numerator: number, denominator: number) =>
     ready && denominator > 0 ? numerator / denominator * 100 : null;
@@ -647,7 +652,7 @@ function ScopedOverviewMetrics({ rows, currency, stock }: {
     {stock && <Stat tone="green" label="最近 30 天日均销量" value={stockValue(stock.data?.dailyUnits, "件/天", 2)}
       note={stock.data ? stock.data.from + " 至 " + stock.data.to : stock.error ? "库存与销量读取失败" : "正在读取…"} />}
     <Stat tone="blue" label="平均售价" value={amount(metrics.averageSellingPrice)} note="销售额 ÷ 销量" />
-    <Stat tone="orange" label="广告花费" value={amount(metrics.adSpend)} note="商品级归因" />
+    <Stat tone="orange" label="广告花费" value={amount(metrics.adSpend)} note="含单品活动补算" />
     <Stat tone="purple" label="广告销售额" value={amount(metrics.adRevenue)} note="商品级归因" />
     <Stat tone="purple" label="广告订单量" value={String(metrics.adOrders ?? "—")} note="商品级归因" />
     {stock && <Stat tone="blue" label="可售库存" value={stockValue(stock.data?.availableStock, "件")}
@@ -1754,7 +1759,7 @@ function ScopedOverviewReport({report,currency,stock}: {
           report?.rows ? <>
             <ScopedOverviewMetrics rows={report.rows} currency={currency} stock={stock} />
             {report.rows.some((row) => row.hasSales || row.hasAds || row.returns != null || row.cancellations != null)
-              ? <TrendChart data={report.rows} showTacos />
+              ? <><TrendChart data={report.rows} showTacos /><Review product rows={report.rows.map(r=>({...r,spend:r.adSpend,orders:r.adOrders,valid:r.hasAds&&r.hasSales}))}/></>
               : <p role="status">所选日期内暂无该单品或系列的销售和广告数据。</p>}
           </> : <p role="status">正在读取看板数据…</p>;
 }
@@ -1825,6 +1830,7 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
   const [cacheMessage, setCacheMessage] = useState("");
   const [syncingProducts, setSyncingProducts] = useState(false);
   const overview = useCampaignSkuOverview(data, shopId, campaignId);
+  const review=useReview(data,overview.product?.sku);
   const [budgetOverrides, setBudgetOverrides] = useState<Record<string, BudgetInputs>>({});
   const budgetKey = JSON.stringify([shopId, campaignId, overview.product?.sku, data?.productFrom, data?.productTo]);
   const defaults = budgetDefaults(data?.budgetKnown ? data.budget : null, overview.product ?? {});
@@ -1947,7 +1953,7 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
       setExporting(false);
     }
   };
-  return <div className="campaign-monitor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+  return <ReviewContext.Provider value={review}><div className="campaign-monitor-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
     <div className="campaign-monitor">
       <button className="monitor-close" onClick={close}>×</button>
       <header className="monitor-heading">
@@ -1976,27 +1982,33 @@ function CampaignMonitorModal({ shopId, campaignId, currency, onProductsSynced, 
         <div><span>CVR · 点击转化率</span><strong>{pct(rates.cvrPercent)}</strong><small>{campaignRateDefinitions.cvrPercent}</small></div>
       </div>
       <div className="monitor-tabs">{(["day", "week", "month"] as const).map((x) => <button className={scale === x ? "active" : ""} onClick={() => setScale(x)} key={x}>{x === "day" ? "每日" : x === "week" ? "每周" : "每月"}</button>)}</div>
-      <section className="monitor-chart"><CampaignEffectChart data={series} /><p className="metric-definition">平均 CPC = 所选期间广告花费 ÷ 点击量，无点击时留空。</p>{!series.length && <div className="empty">近两个月暂无日级缓存。</div>}</section>
+      <section className="monitor-chart"><CampaignEffectChart data={series} /><Review rows={(data?.daily??[]).map(r=>({...r,valid:true}))}/><p className="metric-definition">平均 CPC = 所选期间广告花费 ÷ 点击量，无点击时留空。</p>{!series.length && <div className="empty">近两个月暂无日级缓存。</div>}</section>
       <section className="monitor-controls">
         <b>广告账户控制</b><input type="number" min="0" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="周预算" />
         <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="输入：确认执行" />
         <button disabled={busy} onClick={() => void execute("budget")}>保存周预算</button><button disabled={busy} onClick={() => void execute("activate")}>开启</button><button disabled={busy} onClick={() => void execute("deactivate")}>关闭</button>
       </section>
       <section className="monitor-ai"><button disabled={busy} onClick={async () => { setBusy(true); try { setAi(await campaignAiAnalysis(campaignId)); } catch (e) { setAi(String(e)); } finally { setBusy(false); } }}>AI 分析调整效果与建议</button>{ai && <pre>{ai}</pre>}</section>
-      <section className="monitor-logs"><h3>独立操作日志与调整后效果</h3>{data?.logs.length ? <table><thead><tr><th>时间</th><th>操作</th><th>前 → 后</th><th>操作前 7 天</th><th>操作后</th><th>状态</th></tr></thead><tbody>{data.logs.map((x) => <tr key={x.id}><td>{x.createdAt}</td><td>{x.action} {x.requestedValue}</td><td>{x.beforeState} / {x.beforeBudget} → {x.afterState} / {x.afterBudget}</td><td>{money(x.beforeSpend, currency)} · ROAS {x.beforeSpend ? (x.beforeRevenue / x.beforeSpend).toFixed(2) : "—"}</td><td>{money(x.afterSpend, currency)} · ROAS {x.afterSpend ? (x.afterRevenue / x.afterSpend).toFixed(2) : "—"}</td><td>{x.status}</td></tr>)}</tbody></table> : <div className="empty">暂无 ERP 操作记录。</div>}</section>
+      <section className="monitor-logs"><h3>广告与产品调整日志</h3>
+        <p>点击节点查看前后七天，再次点击收起。橙色为调整前，绿色为调整后。</p>
+        <div className="review-log">{review.events.map(e=><button key={e.id} aria-pressed={review.active.includes(e)} onClick={()=>{setScale("day");review.toggle(e.id)}}><time>{e.day}</time><span>{e.price?"改价":"广告"}</span><b>{e.label}</b><span>{review.active.includes(e)?"收起":"查看复盘"}</span></button>)}</div>
+        {data?.logs.filter(x=>x.status!=="success"&&recent(x.createdAt.slice(0,10))).map(x=><p key={x.id}>{x.createdAt} · {x.action} · {x.message}</p>)}
+      </section>
     </div>
-  </div>;
+  </div></ReviewContext.Provider>;
 }
 
 function CampaignEffectChart({ data }: { data: Array<{ label: string; spend: number; revenue: number; orders: number; clicks: number; impressions: number }> }) {
+  const markers=useMarkers(data.map(x=>({...x,day:x.label})));
   useEffect(() => {
     const el = document.getElementById("campaign-effect-chart");
     if (!el || !data.length) return;
     const chart = echarts.init(el);
+    chart.on("click",markers.click);
     chart.setOption({
       grid: { left: 78, right: 110, top: 54, bottom: 34, containLabel: true },
       tooltip: { trigger: "axis" },
-      legend: { top: 8, data: ["广告花费", "归因销售额", "ROAS", "平均 CPC", "曝光数"] },
+      legend: { top: 8, selected:{"广告花费":false,"归因销售额":false}, data: ["平均 CPC", "曝光数", "ROAS", "广告花费", "归因销售额"] },
       xAxis: { type: "category", boundaryGap: false, data: data.map((x) => x.label), axisLabel: { hideOverlap: true } },
       yAxis: [
         { type: "value", splitLine: { lineStyle: { color: "#edf1f7" } }, axisLabel: { color: "#8b98aa" } },
@@ -2008,7 +2020,7 @@ function CampaignEffectChart({ data }: { data: Array<{ label: string; spend: num
         { name: "广告花费", type: "line", smooth: true, symbol: "circle", symbolSize: 5, data: data.map((x) => x.spend), lineStyle: { color: "#3478f6", width: 3 }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(52,120,246,.28)" }, { offset: 1, color: "rgba(52,120,246,0)" }]) } },
         { name: "归因销售额", type: "line", smooth: true, symbol: "none", data: data.map((x) => x.revenue), lineStyle: { color: "#f39a32", width: 2 } },
         { name: "ROAS", type: "line", smooth: true, symbol: "none", yAxisIndex: 1, data: data.map((x) => x.spend ? Number((x.revenue / x.spend).toFixed(2)) : null), lineStyle: { color: "#69b83e", width: 2, type: "dashed" } },
-        { name: "平均 CPC", type: "line", yAxisIndex: 2, connectNulls: false,
+        { ...markers.options, name: "平均 CPC", type: "line", yAxisIndex: 2, connectNulls: false,
           symbol: "circle", symbolSize: 5, itemStyle: { color: "#8054ce" }, lineStyle: { width: 2 },
           data: data.map(row => row.clicks > 0 ? Number((Math.abs(row.spend) / row.clicks).toFixed(4)) : null),
           tooltip: { valueFormatter: (value: unknown) => typeof value === "number" ? ("₽" + value.toFixed(4)) : "—" } },
@@ -2019,8 +2031,8 @@ function CampaignEffectChart({ data }: { data: Array<{ label: string; spend: num
     });
     const resize = () => chart.resize(); window.addEventListener("resize", resize);
     return () => { window.removeEventListener("resize", resize); chart.dispose(); };
-  }, [data]);
-  return <div id="campaign-effect-chart" className="campaign-effect-chart" />;
+  }, [data,markers]);
+  return <>{markers.summary}<div id="campaign-effect-chart" className="campaign-effect-chart" /></>;
 }
 
 export function App() {
@@ -2034,6 +2046,7 @@ export function App() {
     return () => window.removeEventListener("create-ad-experiment", open);
   }, []);
   const [ogrMode,setOgrMode] = useState(false);
+  const [reportMode,setReportMode]=useState(false);
   const [modern, setModern] = useState(() => {
     try { return localStorage.getItem("erp.appearance") !== "classic"; } catch { return true; }
   });
@@ -2305,10 +2318,11 @@ export function App() {
             {page === "product_analysis" && <ProductAnalysisPage currency={currency} shopId={activeShop?.id || ""} />}{" "}
             {page === "local_selection" && <LocalSelectionPage />}
             {page === "new_product_profit" && <nav className="profit-switch">
-              <button aria-pressed={!ogrMode} onClick={()=>setOgrMode(false)}>本土新品利润测算</button>
-              <button aria-pressed={ogrMode} onClick={()=>setOgrMode(true)}>OGR 利润测算</button>
+              <button aria-pressed={!ogrMode&&!reportMode} onClick={()=>{setReportMode(false);setOgrMode(false)}}>本土新品利润测算</button>
+              <button aria-pressed={ogrMode&&!reportMode} onClick={()=>{setReportMode(false);setOgrMode(true)}}>OGR 利润测算</button>
+              <button aria-pressed={reportMode} onClick={()=>setReportMode(true)}>选品分析</button>
             </nav>}
-            {(page === "new_product_profit" || (page === "freight_quotes" && keepProfitDraft)) && <div hidden={page !== "new_product_profit" || ogrMode}><NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} onFreightQuote={product=>{setKeepProfitDraft(true);setFreightQuoteProduct(product);setPage("freight_quotes");}} /></div>}
+            {(page === "new_product_profit" || (page === "freight_quotes" && keepProfitDraft)) && <div hidden={page !== "new_product_profit" || ogrMode || reportMode}><NewProductProfitPage key={activeShop?.id} shopId={activeShop?.id || ""} range={range} onFreightQuote={product=>{setKeepProfitDraft(true);setFreightQuoteProduct(product);setPage("freight_quotes");}} /></div>}
             {page === "selection_library" && <SelectionLibraryPage key={activeShop?.id} shopId={activeShop?.id || ""} />}{" "}
             {page === "competitor_shop" && <CompetitorShopPage key={activeShop?.id} />}{" "}
             {page === "ad_experiments" && <AdExperimentCenter key={activeShop?.id} shopId={activeShop?.id || ""} seed={experimentSeed} />}
@@ -2335,7 +2349,8 @@ export function App() {
             )}{" "}
             {page === "supply" && <SupplyPage />}{" "}
             {page === "product_transfer" && ProductTransferPage && <Suspense fallback={null}><ProductTransferPage shops={shops} /></Suspense>}
-            {page === "new_product_profit" && ogrMode && activeShop && <OgrPage key={activeShop.id} shop={String(activeShop.id)} />}
+            {page==="new_product_profit"&&activeShop&&<div hidden={!reportMode}><SelectionReport key={activeShop.id} shop={activeShop.id}/></div>}
+            {page === "new_product_profit" && !reportMode && ogrMode && activeShop && <OgrPage key={activeShop.id} shop={String(activeShop.id)} />}
             {page === "delivery_fee_query" && <DeliveryFeeQueryPage key={activeShop?.id} />}{" "}
             {page === "packing" && <PackingDocumentsPage inventory={inventoryRows} shopName={activeShop?.name || "当前店铺"} />}{" "}
             {page === "sync" && <SyncPage range={range} />}{" "}

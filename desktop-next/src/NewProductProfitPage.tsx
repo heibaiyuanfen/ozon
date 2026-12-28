@@ -1,7 +1,8 @@
+import {ProfitTransfer} from "./ProfitTransfer";
 import { readOgrBook } from "./OgrBatchPage";
 import type { Item } from "./ogrBatch";
 import type { FreightQuoteItem } from "./FreightQuotePage";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileInput, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import type { PurchaseOrderForm, PurchaseOrderItem, PurchaseOrderSummary } from "./PurchaseOrderPage";
@@ -41,9 +42,9 @@ const fields = {
 } as const;
 
 type Field = keyof typeof fields;
-type Input = Record<Field, string>;
-type Product = { name: string; competitor: string; supplier: string };
-type SavedCalculation = { id: string; product: Product; input: Input; autoDelivery: boolean };
+type Input = Record<Field, string> & {planBoxes?:string};
+type Product = { image?: string; name: string; competitor: string; supplier: string };
+export type SavedCalculation = { id: string; product: Product; input: Input; autoDelivery: boolean };
 const emptyProduct: Product = { name: "", competitor: "", supplier: "" };
 const defaults = Object.fromEntries(Object.entries(fields).map(([key, [, value]]) => [key, value])) as Input;
 
@@ -55,6 +56,7 @@ function purchaseItemInput(item: PurchaseOrderItem): Input {
     width: item.packageWidthCm ?? "",
     height: item.packageHeightCm ?? "",
     weight: item.unitWeightKg ?? "",
+    planBoxes:item.cartonCount,
     count: item.unitsPerCarton ?? "",
     cartonLength: item.cartonLengthCm ?? "",
     cartonWidth: item.cartonWidthCm ?? "",
@@ -147,7 +149,7 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     }
     openRecord();
     setProduct({...emptyProduct,name:[o.sku,o.name].filter(Boolean).join(" · ")});
-    setInput({...defaults,price:String(Number((+o.price * +o.fx).toFixed(2))),cost:String(Number((+o.buy + +o.freight).toFixed(6))),
+    setInput({...defaults,planBoxes:o.boxes,price:String(Number((+o.price * +o.fx).toFixed(2))),cost:String(Number((+o.buy + +o.freight).toFixed(6))),
       cnyRate:o.fx,length:o.length,width:o.width,height:o.height,weight:o.kg,count:o.units,
       cartonLength:o.cl,cartonWidth:o.cw,cartonHeight:o.ch,ad:o.ads,commission:o.localFee||""});
     setMessage("已新建本土草稿，采购成本含国内运费。请核对本土佣金、头程与运营费率。OGR 后续修改需重新导入。");
@@ -167,12 +169,40 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
       return { records: [] as SavedCalculation[], readable: false };
     }
   });
+  const [transfer,setTransfer]=useState(false);
   const [records, setRecords] = useState(stored.records);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState<Input>(defaults);
   const [editingWeight, setEditingWeight] = useState(false);
   const [autoDelivery, setAutoDelivery] = useState(true);
   const [product, setProduct] = useState<Product>(emptyProduct);
+  const imageFile=useRef<HTMLInputElement>(null);
+  const pictureRequest=useRef(0);
+  const [loadingImage,setLoadingImage]=useState(false);
+  async function importImage(file?:File){
+    if(!file)return;
+    if(!file.type.startsWith("image/")){setMessage("请选择图片文件");return}
+    const request=++pictureRequest.current;
+    setLoadingImage(true);
+    try{
+      const bitmap=await createImageBitmap(file);
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=360;
+      const context=canvas.getContext("2d")!;
+      context.fillStyle="white";
+      context.fillRect(0,0,360,360);
+      const scale=360/Math.max(bitmap.width,bitmap.height);
+      const width=bitmap.width*scale,height=bitmap.height*scale;
+      context.drawImage(bitmap,(360-width)/2,(360-height)/2,width,height);
+      bitmap.close();
+      if(request===pictureRequest.current){
+        const image=canvas.toDataURL("image/jpeg",0.82);
+        setProduct(current=>({...current,image}));
+        setMessage("图片已添加，保存后随测算保留");
+      }
+    }catch{if(request===pictureRequest.current)setMessage("无法读取图片，请使用 JPG、PNG 或 WebP")}
+    finally{if(request===pictureRequest.current)setLoadingImage(false)}
+  }
   const [message, setMessage] = useState(stored.readable ? "" : "无法读取已保存的测算记录。");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [orders, setOrders] = useState<PurchaseOrderSummary[] | null>(null);
@@ -186,6 +216,11 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
   const [catalogBusy, setCatalogBusy] = useState(false);
   const catalogItem = catalog?.find(row => row.sku === catalogSku);
   const r = calculateNewProduct(input, autoDelivery);
+  const boxes=Number(input.planBoxes);
+  const quantity=Number.isSafeInteger(boxes)&&boxes>0&&Number.isSafeInteger(+input.count)&&+input.count>0&&Number.isSafeInteger(boxes*+input.count)?boxes*+input.count:null;
+  const batch=(value:number|null)=>quantity===null||value===null?null:value*quantity;
+  const investment=r.purchase===null||r.shipping===null?null:r.purchase+r.shipping;
+  const net=r.payout===null||r.tax===null||r.vat===null||r.payoutFee===null?null:r.payout-r.tax-r.vat-r.payoutFee;
 
   function persist(next: SavedCalculation[]) {
     if (!stored.readable) return false;
@@ -194,13 +229,14 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
       setRecords(next);
       return true;
     } catch {
-      setMessage("保存失败，本机存储不可用。");
+      setMessage("保存失败，请检查本机存储空间。");
       return false;
     }
   }
 
   function openRecord(record?: SavedCalculation) {
     setActiveId(record?.id ?? null);
+    pictureRequest.current++;setLoadingImage(false);
     setProduct(record?.product ?? emptyProduct);
     setInput(record?.input ?? defaults);
     setAutoDelivery(record?.autoDelivery ?? true);
@@ -214,6 +250,7 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     const next = activeId ? records.map(existing => existing.id === activeId ? record : existing) : [record, ...records];
     if (persist(next)) {
       setActiveId(record.id);
+      pictureRequest.current++;setLoadingImage(false);
       setProduct(record.product);
       setConfirmDelete(false);
       setMessage("测算已保存。");
@@ -351,10 +388,10 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
           ...keys.filter(k=>k!=="price").map(k=>{
             if(k==="baseDelivery" && row.autoDelivery)return result.quotedDelivery;
             const x=read(v,k);
-            return x!==null && fields[k][0].endsWith("%")?x/100:x;
+            return x!==null && (["commission","subsidy","deliveryRate","acquiring","damage","ad","stars","vat","tax","payoutFee"] as Field[]).includes(k)?x/100:x;
           }),row.product.competitor,row.product.supplier];
       });
-      const path=await invoke<string>("export_new_profit",{headers,rows});
+      const path=await invoke<string>("export_new_profit",{headers,rows,images:list.map(row=>row.product.image??""),boxes:list.map(row=>{const n=Number(row.input.planBoxes);return Number.isSafeInteger(n)&&n>0?n:null})});
       setMessage("已导出 "+rows.length+" 个产品至 "+path);
       choose(null);
     }catch(e){setMessage("导出失败："+String(e))}
@@ -364,6 +401,8 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
     <header className="page-header compact"><div><h1>本土新品利润测算</h1>
       <p>宜智测算口径 · 单件利润、回款与投入回报</p></div>
       <div className="profit-actions">
+        <button className="profit-button" disabled={!stored.readable} onClick={()=>setTransfer(true)}>数据导入 / 导出</button>
+        {transfer&&<ProfitTransfer shopId={shopId} records={records} fields={Object.keys(defaults)} save={persist} close={()=>setTransfer(false)}/>}
         <button className="profit-button" onClick={async()=>{try{
           const b=await readOgrBook("ogr.batch.1."+shopId);setOgrRows(b.rows);setMessage("");
         }catch{setMessage("读取当前店铺的 OGR 分票商品失败。")}}}><FileInput/>从 OGR 导入</button>
@@ -374,12 +413,12 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
           onClick={() => { setCatalogQuery(""); void searchCatalog(""); }}><FileInput aria-hidden="true" />从商品中心导入</button>
         <button type="button" className="profit-button" disabled={!product.name.trim()}
           onClick={()=>onFreightQuote({
-            productName:product.name.trim(),sku:"",imageUrl:"",
+            productName:product.name.trim(),sku:"",imageUrl:product.image??"",
             packageLengthCm:input.length,packageWidthCm:input.width,packageHeightCm:input.height,unitWeightKg:input.weight,
             unitsPerCarton:input.count,cartonLengthCm:input.cartonLength,cartonWidthCm:input.cartonWidth,cartonHeightCm:input.cartonHeight,
-            cartonWeightKg:r.cartonWeight===null?"":String(Number(r.cartonWeight.toFixed(6))),cartonCount:"",note:"",
+            cartonWeightKg:r.cartonWeight===null?"":String(Number(r.cartonWeight.toFixed(6))),cartonCount:input.planBoxes??"",note:"",
           })}><FileInput aria-hidden="true" />生成物流询价表</button>
-        <button type="button" className="profit-button profit-button-primary" disabled={!stored.readable || !product.name.trim()} onClick={save}><Save aria-hidden="true" />保存</button>
+        <button type="button" className="profit-button profit-button-primary" disabled={loadingImage || !stored.readable || !product.name.trim()} onClick={save}><Save aria-hidden="true" />保存</button>
         <button type="button" className="profit-button profit-button-danger" disabled={!activeId} onClick={() => setConfirmDelete(true)}><Trash2 aria-hidden="true" />删除</button>
       </div>
     </header>
@@ -468,6 +507,14 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
       {([["name", "产品名称"], ["competitor", "竞品链接"], ["supplier", "采购链接"]] as const).map(([key, label]) =>
         <label key={key}>{label}<input type="text" value={product[key]}
           onChange={event => setProduct(current => ({ ...current, [key]: event.target.value }))} /></label>)}
+      <div className="profit-picture" tabIndex={0} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void importImage(e.dataTransfer.files[0])}} onPaste={e=>{const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith("image/"));if(file){e.preventDefault();void importImage(file)}}}>
+        <input ref={imageFile} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{void importImage(e.target.files?.[0]);e.target.value=""}}/>
+        <button type="button" className="profit-picture-button" onClick={()=>imageFile.current?.click()} aria-label="选择产品图片">
+          {product.image?<img src={product.image} alt="产品图片预览"/>:<span>＋</span>}
+          <span>{loadingImage?"正在读取…":product.image?"更换图片":"添加产品图片"}<small>点击、拖放或粘贴</small></span>
+        </button>
+        {product.image&&<button type="button" className="profit-button" onClick={()=>{pictureRequest.current++;setLoadingImage(false);setProduct(current=>({...current,image:undefined}))}}>移除</button>}
+      </div>
     </section>
     {groups.map(([title, keys]) => <section className="card local-selection-settings" key={title}>
       <h2 style={{ flexBasis: "100%", margin: 0 }}>{title}</h2>
@@ -494,6 +541,14 @@ export function NewProductProfitPage({ shopId, range, onFreightQuote }: { shopId
       </div>}
       {keys.includes("cost") && <label>采购价 ₽<input readOnly value={format(r.purchase, "₽")} /></label>}
       {keys.includes("shippingQuote") && <label>单件头程 ₽<input readOnly value={format(r.shipping, "₽")} /></label>}
+      {keys.includes("shippingQuote")&&<>
+        <label>计划采购箱数<input type="number" min="1" step="1" placeholder="填写箱数" value={input.planBoxes??""} onChange={e=>setInput(old=>({...old,planBoxes:e.target.value}))}/></label>
+        <label>计划采购件数<input readOnly value={quantity===null?"—":quantity.toLocaleString()+" 件"}/></label>
+        <div className="profit-plan">
+          {([["采购货款",batch(read(input,"cost")),"¥"],["头程总费",batch(r.shipping),"₽"],["计划投入",batch(investment),"₽"],["计划销售额",batch(read(input,"price")),"₽"],["预计总回款",batch(r.payout),"₽"],["净回款",batch(net),"₽"],["计划总利润",batch(r.profit),"₽"]] as const).map(([label,value,unit])=><div key={label}><span>{label}</span><b>{format(value,unit)}</b></div>)}
+          <small>按整批售完测算 · 投入 = 采购价＋头程 · 净回款 = 预计回款－税费－回款费 · 利润 = 净回款－投入</small>
+        </div>
+      </>}
       {keys.includes("baseDelivery") && <div>
         <div>莫斯科 → 叶卡捷琳堡 · {r.quotedDelivery === null ? "填写有效售价与包装三边以查询线路费用" : format(r.quotedDelivery, "₽")}</div>
         {!autoDelivery && <button type="button" className="profit-button"

@@ -27,6 +27,7 @@ mod insights;
 mod listing;
 mod mercadolibre;
 mod ozon_monthly;
+mod selection_report;
 mod packing;
 mod price_center;
 mod price_intelligence;
@@ -359,6 +360,7 @@ struct CampaignActionLogRow {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CampaignMonitorData {
+    price_events: Vec<serde_json::Value>,
     id: String,
     name: String,
     state: String,
@@ -3396,7 +3398,17 @@ fn campaign_monitor_data(
             row["imageUrl"] = serde_json::json!(image);
         }
     }
+    let mut price_events=Vec::new();
+    if c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='product_price_action_logs')",[],|r|r.get::<_,bool>(0)).map_err(|e|e.to_string())? {
+        let mut stmt=c.prepare("SELECT id,sku,date(created_at,'+3 hours'),before_price,verified_price,currency_code FROM product_price_action_logs WHERE status='verified' AND verified_price IS NOT NULL AND created_at>=date(?1,'-7 days') ORDER BY id DESC").map_err(|e|e.to_string())?;
+        let events=stmt.query_map([&from],|r|Ok(serde_json::json!({"id":r.get::<_,i64>(0)?,"sku":r.get::<_,String>(1)?,"day":r.get::<_,String>(2)?,"before":r.get::<_,f64>(3)?,"after":r.get::<_,f64>(4)?,"currency":r.get::<_,String>(5)?}))).map_err(|e|e.to_string())?;
+        for event in events {
+            let event=event.map_err(|e|e.to_string())?;
+            if event["sku"].as_str().is_some_and(|sku|product_rows.contains_key(sku)){price_events.push(event);}
+        }
+    }
     Ok(CampaignMonitorData {
+        price_events,
         id: campaign_id,
         name,
         state: current_state,
@@ -9374,6 +9386,7 @@ fn sync_performance_ads_blocking(
             log_id,
             force,
         )?;
+        count += ad_history::repair_gaps(&mut c,&token,&range.from,&history_to,&names,log_id)?;
         Ok(count)
     })();
     match result {
@@ -14717,6 +14730,8 @@ pub fn run() {
             competitor_shop::import_competitor_shop_excel,
             competitor_shop::competitor_shop_products,
             export_new_profit,
+            export_profit_transfer,
+            selection_report::export_selection_report,
             competitor_shop::export_competitor_shop_xlsx,
             competitor_shop::competitor_shop_names,
             competitor_shop::add_competitor_to_selection,
@@ -14925,10 +14940,19 @@ fn ogr_sheet(state: State<'_, AppState>) -> Result<Vec<Vec<String>>, String> {
 }
 
 #[tauri::command]
-fn export_new_profit(state: State<AppState>, headers: Vec<String>, rows: Vec<Vec<serde_json::Value>>) -> Result<String,String> {
+fn export_profit_transfer(state:State<AppState>,shop_id:String,payload:String)->Result<String,String>{
+    if active_shop_identity(&state)?.0!=shop_id{return Err("店铺已切换，请重新选择".into());}
+    let dir=shop_exports(&state)?.join("新品利润测算");
+    std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+    let path=dir.join(format!("本土测算数据_{}.json",chrono::Local::now().format("%Y%m%d_%H%M%S_%f")));
+    std::fs::write(&path,payload).map_err(|e|e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+#[tauri::command]
+fn export_new_profit(state: State<AppState>, headers: Vec<String>, rows: Vec<Vec<serde_json::Value>>, images: Option<Vec<String>>, boxes:Option<Vec<Option<u64>>>) -> Result<String,String> {
     let dir=shop_exports(&state)?.join("新品利润测算");
     std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
     let path=dir.join(format!("本土新品利润_{}.xlsx",chrono::Local::now().format("%Y%m%d_%H%M%S_%f")));
-    ozon_monthly::write_profit(&path,headers,rows)?;
+    ozon_monthly::write_profit(&path,headers,rows,images.unwrap_or_default(),boxes.unwrap_or_default())?;
     Ok(path.to_string_lossy().into_owned())
 }

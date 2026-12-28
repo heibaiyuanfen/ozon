@@ -314,11 +314,11 @@ function ProductDetailModal({
         formatter: (params: { dataIndex: number; marker: string; seriesName: string; value: number }[]) => {
           const day = data.trend[params[0]?.dataIndex];
           if (!day) return "";
-          const tacos = day.revenue > 0
+          const tacos = day.adMissing ? "待同步" : day.revenue > 0
             ? `${(day.adSpend / day.revenue * 100).toFixed(2)}%`
             : "—（当日无销售额）";
-          return [day.day, ...params.map((item) =>
-            `${item.marker} ${item.seriesName}：${Number(item.value).toLocaleString()}`),
+          return [day.day+(day.adEstimated?" · 单品活动估算":""), ...params.map((item) =>
+            `${item.marker} ${item.seriesName}：${item.value==null?"待同步":Number(item.value).toLocaleString()}`),
             `每日 TACOS：<b>${tacos}</b>`].join("<br/>");
         },
       },
@@ -348,7 +348,7 @@ function ProductDetailModal({
           name: "广告花费",
           type: "bar",
           yAxisIndex: 1,
-          data: data.trend.map((x) => x.adSpend),
+          data: data.trend.map((x) => x.adMissing?null:x.adSpend),
         },
       ],
     });
@@ -387,7 +387,8 @@ function ProductDetailModal({
       { revenue: 0, adSpend: 0 },
     );
   const monthTotals = periodTotals(30);
-  const adShare = monthTotals.revenue > 0
+  const incomplete=data.trend.some(x=>x.adMissing&&x.revenue>0);
+  const adShare = incomplete?"待同步":monthTotals.revenue > 0
     ? `${(monthTotals.adSpend / monthTotals.revenue * 100).toFixed(2)}%`
     : "—";
   const save = async () => {
@@ -510,10 +511,10 @@ function ProductDetailModal({
         <section className="product-ad-share-panel">
           <div>
             <h3>单品广告占比 · 近 30 天</h3>
-            <p>广告花费 ÷ 单品销售额；仅统计可归属此 SKU 的广告花费。</p>
+            <p>广告花费 ÷ 单品销售额；单品活动明细缺失时按活动总额估算。</p>
           </div>
           <strong>{adShare}</strong>
-          <span>广告花费 {cash(monthTotals.adSpend, currency)} / 销售额 {cash(monthTotals.revenue, currency)}</span>
+          <span>广告花费 {incomplete?"待同步":cash(monthTotals.adSpend, currency)} / 销售额 {cash(monthTotals.revenue, currency)}</span>
         </section>
         <div className="product-detail-charts">
           <section>

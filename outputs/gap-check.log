@@ -1,0 +1,24 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Checking ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.12s
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.37s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 10 tests
+test ad_history::tests::download_csv_evidence ... ignored, Live CSV evidence download for explicitly selected database
+test ad_history::tests::live_history_backfill ... ignored, Requires an explicitly selected local database and live Performance credentials
+test ad_history::tests::replay_local_reports_and_export ... ignored, Explicit local database replay and export; no network
+test ad_history::tests::related_product_metrics_are_not_substitutes_for_direct_metrics ... ok
+test ad_history::tests::missing_metric_or_date_is_not_zero ... ok
+test ad_history::tests::historical_nested_rows_keep_campaign_and_date ... ok
+test ad_history::tests::report_aliases_and_repeat_sync_are_idempotent ... ok
+test ad_history::tests::recent_report_reuse_restores_rows_without_network ... ok
+test ad_history::tests::split_rows_keep_known_subtotals_and_flag_unknown_fragments ... ok
+test ad_history::tests::partial_records_preserve_known_metrics_and_do_not_poison_batch ... ok
+
+test result: ok. 7 passed; 0 failed; 3 ignored; 0 measured; 291 filtered out; finished in 0.01s
+

@@ -1,0 +1,90 @@
+.selection-report .report-tools {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.report-tools select,
+.report-block select {
+  background: white;
+  border: 1px solid #d7e1ef;
+  border-radius: 9px;
+  color: #314965;
+  padding: 9px;
+  max-width: 300px;
+}
+.report-tools small {
+  color: #5b7390;
+}
+.selection-report .report-paper {
+  max-width: 960px;
+  margin: 20px auto;
+  padding: 44px 52px;
+  min-height: 700px;
+  background: white;
+}
+.report-title {
+  font-size: 26px;
+  font-weight: 700;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #dce4ef;
+  padding: 12px 0;
+  margin-bottom: 24px;
+  color: #122d51;
+}
+.report-block {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.report-block.current {
+  border-color: #b9d1fb;
+  background: #f6f9ff;
+}
+.report-block select {
+  font-size: 12px;
+  flex: none;
+}
+.report-block textarea {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  resize: vertical;
+  line-height: 1.8;
+  min-height: 62px;
+  font: inherit;
+  field-sizing: content;
+  color: #213b58;
+}
+.report-block.heading textarea {
+  font-size: 19px;
+  font-weight: 700;
+  min-height: 36px;
+}
+.report-block.bold textarea {
+  font-weight: 700;
+}
+.report-block.bullet textarea {
+  border-left: 3px solid #527cf2;
+  padding-left: 12px;
+}
+.report-block img {
+  width: 175px;
+  height: 175px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+@media (max-width: 760px) {
+  .selection-report .report-paper {
+    padding: 18px;
+  }
+  .report-block {
+    flex-wrap: wrap;
+  }
+}

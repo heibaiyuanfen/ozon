@@ -1,0 +1,82 @@
+$ tsc && vite build
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 4626 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.55 kB │ gzip:   0.32 kB
+dist/assets/ProductTransferPage-C7WeJJaP.css              4.30 kB │ gzip:   1.34 kB
+dist/assets/index-Cj8P-Ia3.css                          250.15 kB │ gzip:  49.06 kB
+dist/assets/channel-C26AU7DG.js                           0.12 kB │ gzip:   0.13 kB
+dist/assets/init-Gi6I4Gst.js                              0.15 kB │ gzip:   0.13 kB
+dist/assets/chunk-2Q5K7J3B-BAQ9eSKp.js                    0.19 kB │ gzip:   0.16 kB
+dist/assets/chunk-JWPE2WC7-CiZSeFxi.js                    0.23 kB │ gzip:   0.17 kB
+dist/assets/chunk-XXDRQBXY-0FTBilAq.js                    0.23 kB │ gzip:   0.21 kB
+dist/assets/chunk-5VM5RSS4-B7jnm83m.js                    0.37 kB │ gzip:   0.27 kB
+dist/assets/stateDiagram-v2-MP3YSRHH-CO0Ys2cK.js          0.49 kB │ gzip:   0.33 kB
+dist/assets/chunk-POPQ4Y6H-DBMY-CPx.js                    0.51 kB │ gzip:   0.36 kB
+dist/assets/classDiagram-ZZMXUADV-BjX4xCwu.js             0.53 kB │ gzip:   0.35 kB
+dist/assets/classDiagram-v2-VYDZK3BY-BjX4xCwu.js          0.53 kB │ gzip:   0.35 kB
+dist/assets/swimlanesDiagram-VR7AAH4N-Dr5CFCok.js         0.61 kB │ gzip:   0.40 kB
+dist/assets/infoDiagram-27XIBGKW-CRz4vqdB.js              0.65 kB │ gzip:   0.44 kB
+dist/assets/sizeCapture-INFHLROL-D-k26E_S.js              1.00 kB │ gzip:   0.56 kB
+dist/assets/ordinal-Cboi1Yqb.js                           1.19 kB │ gzip:   0.57 kB
+dist/assets/railroadDiagram-O6MQD6OU-DJgjAEq-.js          1.67 kB │ gzip:   0.79 kB
+dist/assets/abnfDiagram-VCTEODGH-v55fUFjj.js              1.87 kB │ gzip:   0.93 kB
+dist/assets/chunk-F27PBJKO-Zy3ZDfEc.js                    1.88 kB │ gzip:   0.83 kB
+dist/assets/pegDiagram-XKGWAZYB-ZZ9v_mJz.js               2.02 kB │ gzip:   0.96 kB
+dist/assets/ebnfDiagram-PWID7BFC-gYQUX3C_.js              2.07 kB │ gzip:   0.91 kB
+dist/assets/arc-bSLdNrO0.js                               3.44 kB │ gzip:   1.49 kB
+dist/assets/diagram-Z3DM3KII-CDxRSUfU.js                  4.28 kB │ gzip:   1.87 kB
+dist/assets/defaultLocale-DX6XiGOO.js                     4.69 kB │ gzip:   2.18 kB
+dist/assets/linear-BWtdGDso.js                            5.66 kB │ gzip:   2.31 kB
+dist/assets/diagram-UQ7AKVKN-CZMMr2El.js                  6.14 kB │ gzip:   2.66 kB
+dist/assets/pieDiagram-E7YTZNPT-CdGaH4vy.js               6.36 kB │ gzip:   2.66 kB
+dist/assets/diagram-S7CK7UJ4-9DSMMlbR.js                  8.28 kB │ gzip:   3.71 kB
+dist/assets/cynefinDiagram-5FMLGOSQ-ClMnNYoE.js          10.16 kB │ gzip:   3.67 kB
+dist/assets/stateDiagram-D77RDMKH-CmJLjvY6.js            10.43 kB │ gzip:   3.66 kB
+dist/assets/dagre-GXQ25YYZ-BTjy6qEA.js                   10.74 kB │ gzip:   4.07 kB
+dist/assets/diagram-VSXAHHWV-CHvloZTK.js                 10.78 kB │ gzip:   4.17 kB
+dist/assets/chunk-SVP7TREG-B3g35Ap4.js                   15.74 kB │ gzip:   4.41 kB
+dist/assets/diagram-VX7I27RA-Czxyy6JJ.js                 16.02 kB │ gzip:   5.73 kB
+dist/assets/ishikawaDiagram-5VMMS53U-CpBD1UIG.js         17.53 kB │ gzip:   6.68 kB
+dist/assets/kanban-definition-UXKFOSKX-Cuu7tuI8.js       20.36 kB │ gzip:   7.24 kB
+dist/assets/mindmap-definition-YA3MSWOX-CTja1Isg.js      23.24 kB │ gzip:   7.86 kB
+dist/assets/sankeyDiagram-P5KCCOFB-Bjkbc3IH.js           23.26 kB │ gzip:   8.59 kB
+dist/assets/journeyDiagram-3NMN7TZE-_dNLkEbK.js          23.64 kB │ gzip:   8.38 kB
+dist/assets/wardleyDiagram-VM6X3IG4-CzAtPve1.js          25.57 kB │ gzip:   6.83 kB
+dist/assets/gitGraphDiagram-WWUBYQGX-CmOdXSA7.js         29.48 kB │ gzip:   8.73 kB
+dist/assets/erDiagram-RLTQ6QDP-DlCFG3Tc.js               30.85 kB │ gzip:  10.63 kB
+dist/assets/timeline-definition-24CTP7MA-BeWK_YvF.js     30.89 kB │ gzip:  10.19 kB
+dist/assets/requirementDiagram-BXWQKSXE-CZ3ou0lC.js      31.06 kB │ gzip:   9.77 kB
+dist/assets/ProductTransferPage-C6AQ8mpL.js              32.78 kB │ gzip:  10.56 kB
+dist/assets/quadrantDiagram-AXDQQJYC-xHkFXH66.js         34.07 kB │ gzip:  10.01 kB
+dist/assets/layout-B4Y5qbsT.js                           35.44 kB │ gzip:  12.75 kB
+dist/assets/chunk-IMKFNOWR-B4n6LSQZ.js                   38.11 kB │ gzip:  12.53 kB
+dist/assets/blockDiagram-I7D4REHJ-DwfED9C9.js            41.82 kB │ gzip:  13.62 kB
+dist/assets/vennDiagram-4TSXK5OY-BNvmeHhu.js             42.03 kB │ gzip:  15.74 kB
+dist/assets/xychartDiagram-S5SC5T6Z-CV82aBj1.js          44.57 kB │ gzip:  12.64 kB
+dist/assets/chunk-TICWLB2K-BbXUCIUg.js                   49.21 kB │ gzip:  15.76 kB
+dist/assets/flowDiagram-HODETNUW-D3uJMcwn.js             61.88 kB │ gzip:  19.89 kB
+dist/assets/c4Diagram-7LVT6UL2-B5LBJ3t1.js               65.54 kB │ gzip:  18.82 kB
+dist/assets/ganttDiagram-EL5Y4UJY-DRpctq1I.js            69.76 kB │ gzip:  23.59 kB
+dist/assets/cose-bilkent-JH36ORCC-DrbVGN5v.js            81.77 kB │ gzip:  22.51 kB
+dist/assets/swimlanes-42K2YHIH-ZRjGL1Pa.js              115.86 kB │ gzip:  42.55 kB
+dist/assets/sequenceDiagram-WJ2MYXX4-EcfeMjzd.js        117.03 kB │ gzip:  31.18 kB
+dist/assets/architectureDiagram-5GKGNRK7-BiNvG6IQ.js    151.89 kB │ gzip:  43.19 kB
+dist/assets/index.es-Dq84I1zv.js                        158.39 kB │ gzip:  52.63 kB
+dist/assets/html2canvas.esm-DXEQVQnt.js                 201.04 kB │ gzip:  47.43 kB
+dist/assets/react-vendor-DzAUsUqf.js                    213.58 kB │ gzip:  66.94 kB
+dist/assets/katex-HP8lGamR.js                           261.31 kB │ gzip:  77.57 kB
+dist/assets/jspdf.es.min-37shi4qL.js                    380.33 kB │ gzip: 124.78 kB
+dist/assets/cytoscape.esm-DzSz-X2X.js                   443.04 kB │ gzip: 141.98 kB
+dist/assets/charts-CUaHKWQg.js                          592.72 kB │ gzip: 201.80 kB
+dist/assets/mermaid.core-CUOZEcMw.js                    652.77 kB │ gzip: 157.83 kB
+dist/assets/cynefin-OW5HDTMX-C5tWoAvq.js                687.91 kB │ gzip: 154.14 kB
+dist/assets/index-Dd_2ZcpV.js                         1,157.96 kB │ gzip: 354.70 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 12.86s

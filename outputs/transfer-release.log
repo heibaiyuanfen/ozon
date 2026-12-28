@@ -1,0 +1,95 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `scripts\build-frontend.cmd`
+vite v7.3.6 building client environment for production...
+transforming...
+✓ 4630 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                           0.55 kB │ gzip:   0.32 kB
+dist/assets/ProductTransferPage-C7WeJJaP.css              4.30 kB │ gzip:   1.34 kB
+dist/assets/index-CEDchQJP.css                          255.41 kB │ gzip:  50.08 kB
+dist/assets/channel-CYnS4kX7.js                           0.12 kB │ gzip:   0.13 kB
+dist/assets/init-Gi6I4Gst.js                              0.15 kB │ gzip:   0.13 kB
+dist/assets/chunk-2Q5K7J3B-BDdAl1lf.js                    0.19 kB │ gzip:   0.16 kB
+dist/assets/chunk-JWPE2WC7-BPjloKW4.js                    0.23 kB │ gzip:   0.17 kB
+dist/assets/chunk-XXDRQBXY-C71OqGRh.js                    0.23 kB │ gzip:   0.21 kB
+dist/assets/chunk-5VM5RSS4-Z3xcUBC4.js                    0.37 kB │ gzip:   0.27 kB
+dist/assets/stateDiagram-v2-MP3YSRHH-CCejLTso.js          0.49 kB │ gzip:   0.33 kB
+dist/assets/chunk-POPQ4Y6H-BRFAbBMr.js                    0.51 kB │ gzip:   0.36 kB
+dist/assets/classDiagram-ZZMXUADV-Dt470bQJ.js             0.53 kB │ gzip:   0.35 kB
+dist/assets/classDiagram-v2-VYDZK3BY-Dt470bQJ.js          0.53 kB │ gzip:   0.35 kB
+dist/assets/swimlanesDiagram-VR7AAH4N-CANxtgDZ.js         0.61 kB │ gzip:   0.40 kB
+dist/assets/infoDiagram-27XIBGKW-BW5tTDqX.js              0.65 kB │ gzip:   0.44 kB
+dist/assets/sizeCapture-INFHLROL-C7cYmAz1.js              1.00 kB │ gzip:   0.56 kB
+dist/assets/ordinal-Cboi1Yqb.js                           1.19 kB │ gzip:   0.57 kB
+dist/assets/railroadDiagram-O6MQD6OU-SSWzyfh4.js          1.67 kB │ gzip:   0.79 kB
+dist/assets/abnfDiagram-VCTEODGH-FKeJThJC.js              1.87 kB │ gzip:   0.92 kB
+dist/assets/chunk-F27PBJKO-BnZuzdOq.js                    1.88 kB │ gzip:   0.83 kB
+dist/assets/pegDiagram-XKGWAZYB-B72MrnBL.js               2.02 kB │ gzip:   0.95 kB
+dist/assets/ebnfDiagram-PWID7BFC-B2M5-jxe.js              2.07 kB │ gzip:   0.91 kB
+dist/assets/arc-ClKeZsqf.js                               3.44 kB │ gzip:   1.48 kB
+dist/assets/diagram-Z3DM3KII-Dr6xfOIK.js                  4.28 kB │ gzip:   1.87 kB
+dist/assets/defaultLocale-DX6XiGOO.js                     4.69 kB │ gzip:   2.18 kB
+dist/assets/linear-9kyjgtqL.js                            5.66 kB │ gzip:   2.31 kB
+dist/assets/diagram-UQ7AKVKN-DaU1004P.js                  6.14 kB │ gzip:   2.66 kB
+dist/assets/pieDiagram-E7YTZNPT-B3ISBpVu.js               6.36 kB │ gzip:   2.66 kB
+dist/assets/diagram-S7CK7UJ4-DOZPidMM.js                  8.28 kB │ gzip:   3.70 kB
+dist/assets/cynefinDiagram-5FMLGOSQ-6k1FQ0im.js          10.16 kB │ gzip:   3.67 kB
+dist/assets/stateDiagram-D77RDMKH-D9ItTsCZ.js            10.43 kB │ gzip:   3.66 kB
+dist/assets/dagre-GXQ25YYZ-ujbPHk1U.js                   10.74 kB │ gzip:   4.06 kB
+dist/assets/diagram-VSXAHHWV-CN0ju5BL.js                 10.78 kB │ gzip:   4.17 kB
+dist/assets/chunk-SVP7TREG-enQS9fiQ.js                   15.74 kB │ gzip:   4.41 kB
+dist/assets/diagram-VX7I27RA-B-1df_6f.js                 16.02 kB │ gzip:   5.73 kB
+dist/assets/ishikawaDiagram-5VMMS53U-CQ6BLZQF.js         17.53 kB │ gzip:   6.68 kB
+dist/assets/kanban-definition-UXKFOSKX-CRbeH2nV.js       20.36 kB │ gzip:   7.24 kB
+dist/assets/mindmap-definition-YA3MSWOX-Dx0cWxBp.js      23.24 kB │ gzip:   7.86 kB
+dist/assets/sankeyDiagram-P5KCCOFB-BapdZCmO.js           23.26 kB │ gzip:   8.59 kB
+dist/assets/journeyDiagram-3NMN7TZE-1KUhT-Zu.js          23.64 kB │ gzip:   8.38 kB
+dist/assets/wardleyDiagram-VM6X3IG4-gOHgTgG-.js          25.57 kB │ gzip:   6.83 kB
+dist/assets/gitGraphDiagram-WWUBYQGX-Dr6rvFq5.js         29.48 kB │ gzip:   8.73 kB
+dist/assets/erDiagram-RLTQ6QDP-VHbV9ZgJ.js               30.85 kB │ gzip:  10.63 kB
+dist/assets/timeline-definition-24CTP7MA-DYxTF13o.js     30.89 kB │ gzip:  10.18 kB
+dist/assets/requirementDiagram-BXWQKSXE-B3MTty_0.js      31.06 kB │ gzip:   9.77 kB
+dist/assets/ProductTransferPage-Duomz2kl.js              32.78 kB │ gzip:  10.56 kB
+dist/assets/quadrantDiagram-AXDQQJYC-DxZlTfJg.js         34.07 kB │ gzip:  10.01 kB
+dist/assets/layout-BqtpIflu.js                           35.44 kB │ gzip:  12.75 kB
+dist/assets/chunk-IMKFNOWR-CG-ZdErI.js                   38.11 kB │ gzip:  12.53 kB
+dist/assets/blockDiagram-I7D4REHJ-C699Figw.js            41.82 kB │ gzip:  13.62 kB
+dist/assets/vennDiagram-4TSXK5OY-D4LWWJLS.js             42.03 kB │ gzip:  15.73 kB
+dist/assets/xychartDiagram-S5SC5T6Z-BKqHQj6g.js          44.57 kB │ gzip:  12.64 kB
+dist/assets/chunk-TICWLB2K-Bn3Wmzqm.js                   49.21 kB │ gzip:  15.76 kB
+dist/assets/flowDiagram-HODETNUW-D5rbPNZZ.js             61.88 kB │ gzip:  19.89 kB
+dist/assets/c4Diagram-7LVT6UL2-DsngYcaC.js               65.54 kB │ gzip:  18.82 kB
+dist/assets/ganttDiagram-EL5Y4UJY-YuHP--MZ.js            69.76 kB │ gzip:  23.59 kB
+dist/assets/cose-bilkent-JH36ORCC-DFqmsjXo.js            81.77 kB │ gzip:  22.51 kB
+dist/assets/swimlanes-42K2YHIH-Z6aGAkzk.js              115.86 kB │ gzip:  42.55 kB
+dist/assets/sequenceDiagram-WJ2MYXX4-BloxVz7o.js        117.03 kB │ gzip:  31.17 kB
+dist/assets/architectureDiagram-5GKGNRK7-D4u6Wc6r.js    151.89 kB │ gzip:  43.18 kB
+dist/assets/index.es-y5rqJmH4.js                        158.39 kB │ gzip:  52.63 kB
+dist/assets/html2canvas.esm-DXEQVQnt.js                 201.04 kB │ gzip:  47.43 kB
+dist/assets/react-vendor-DzAUsUqf.js                    213.58 kB │ gzip:  66.94 kB
+dist/assets/katex-HP8lGamR.js                           261.31 kB │ gzip:  77.57 kB
+dist/assets/jspdf.es.min-CcMs1A32.js                    380.33 kB │ gzip: 124.78 kB
+dist/assets/cytoscape.esm-DzSz-X2X.js                   443.04 kB │ gzip: 141.98 kB
+dist/assets/charts-DcInC8zH.js                          615.87 kB │ gzip: 209.00 kB
+dist/assets/mermaid.core-0n2BcpTe.js                    652.77 kB │ gzip: 157.81 kB
+dist/assets/cynefin-OW5HDTMX-BueiTj-f.js                687.91 kB │ gzip: 154.14 kB
+dist/assets/index-LS3Lv8q7.js                         1,178.89 kB │ gzip: 361.05 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 11.12s
+   Compiling ozon-analytics-next v1.0.2 (D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri)
+warning: linker stdout: 正在创建库 D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\deps\ozon_analytics_next_lib.dll.lib 和对象 D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\deps\ozon_analytics_next_lib.dll.exp
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `ozon-analytics-next` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 38s
+       Built application at: D:\ozon软件\Ozon_analytics_ui_upgrade_source\Ozon_analytics_ui_upgrade_source\desktop-next\src-tauri\target\release\ozon-analytics-next.exe

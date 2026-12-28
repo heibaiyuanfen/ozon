@@ -15,6 +15,8 @@ pub struct ClusterShare {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductTrend {
+    ad_missing: bool,
+    ad_estimated: bool,
     day: String,
     units: i64,
     revenue: f64,
@@ -772,19 +774,17 @@ pub fn product_detail(
     let c = db(&state)?;
     ensure(&c)?;
     let (offer_id,name)=c.query_row("SELECT COALESCE(offer_id,''),COALESCE(NULLIF(name,''),(SELECT MAX(product_name) FROM sales_daily WHERE sku=?1),'') FROM products WHERE sku=?1",[&sku],|r|Ok((r.get(0)?,r.get(1)?))).unwrap_or_default();
-    let mut stmt=c.prepare("WITH RECURSIVE days(day)AS(SELECT date(?2,'-29 day')UNION ALL SELECT date(day,'+1 day')FROM days WHERE day<?2)SELECT d.day,COALESCE(s.ordered_units,0),COALESCE(s.revenue,0),COALESCE((SELECT SUM(a.spend) FROM ad_daily a WHERE a.day=d.day AND (
-      a.sku=?1 OR (a.sku='' AND a.campaign_id<>'' AND ?3<>''
-        AND lower(trim(a.campaign_name))=lower(trim(?3))
-        AND (SELECT COUNT(*) FROM products WHERE lower(trim(offer_id))=lower(trim(?3)))=1
-        AND EXISTS(SELECT 1 FROM ad_daily h WHERE h.campaign_id=a.campaign_id AND h.sku=?1)
-        AND NOT EXISTS(SELECT 1 FROM ad_daily h WHERE h.campaign_id=a.campaign_id AND h.sku<>'' AND (h.day=a.day OR h.sku<>?1))))),0)FROM days d LEFT JOIN sales_daily s ON s.sku=?1 AND s.day=d.day ORDER BY d.day").map_err(|e|e.to_string())?;
+    let gaps=super::ad_history::SPEND_GAPS.replace("?1","date(?2,'-29 day')");
+    let mut stmt=c.prepare(&format!("WITH RECURSIVE days(day) AS (SELECT date(?2,'-29 day') UNION ALL SELECT date(day,'+1 day') FROM days WHERE day<?2), gaps AS ({gaps}), {EFFECTIVE_ADS}
+    SELECT d.day,COALESCE(s.ordered_units,0),COALESCE(s.revenue,0),COALESCE(SUM(a.spend),0),COUNT(a.sku)=0,COALESCE(MAX(a.estimated),0)
+    FROM days d LEFT JOIN sales_daily s ON s.sku=?1 AND s.day=d.day LEFT JOIN effective a ON a.day=d.day AND a.sku=?1 GROUP BY d.day ORDER BY d.day")).map_err(|e|e.to_string())?;
     let trend = stmt
-        .query_map(params![sku, to, offer_id], |r| {
+        .query_map(params![sku, to], |r| {
             Ok(ProductTrend {
                 day: r.get(0)?,
                 units: r.get(1)?,
                 revenue: r.get(2)?,
-                ad_spend: r.get(3)?,
+                ad_spend: r.get(3)?, ad_missing:r.get(4)?, ad_estimated:r.get(5)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -1167,23 +1167,23 @@ pub fn overview_scope_daily(
         ), {OVERVIEW_SKU_EVENTS}, events AS (
             SELECT e.day,SUM(e.returned) returned,SUM(e.cancelled) cancelled
             FROM sku_events e JOIN scope m ON m.sku=e.sku GROUP BY e.day
-        ), ads AS (
+        ), gaps AS ({gaps}), {EFFECTIVE_ADS}, ads AS (
             SELECT a.day, SUM(ABS(a.spend)) spend, SUM(a.revenue) revenue, SUM(a.orders) orders,
-                   SUM(a.clicks) clicks, SUM(a.impressions) impressions
-            FROM ad_daily a JOIN scope m ON m.sku = a.sku
+                   SUM(a.clicks) clicks, SUM(a.impressions) impressions,MAX(a.estimated) estimated
+            FROM effective a JOIN scope m ON m.sku = a.sku
             WHERE a.day BETWEEN ?1 AND ?2 AND a.sku <> '' GROUP BY a.day
         )
         SELECT d.day, COALESCE(s.units,0), COALESCE(s.revenue,0), COALESCE(a.spend,0),
                COALESCE(a.revenue,0), COALESCE(a.orders,0), COALESCE(a.clicks,0),
                COALESCE(a.impressions,0), e.returned, e.cancelled,
-               s.day IS NOT NULL, a.day IS NOT NULL
+               s.day IS NOT NULL, a.day IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gaps g WHERE g.day=d.day AND NOT EXISTS(SELECT 1 FROM fallback f WHERE f.day=g.day AND f.campaign_id=g.campaign_id) AND EXISTS (SELECT 1 FROM ad_daily h JOIN scope m ON m.sku=h.sku WHERE h.campaign_id=g.campaign_id)),COALESCE(a.estimated,0)
         FROM days d LEFT JOIN sales s ON s.day = d.day LEFT JOIN ads a ON a.day = d.day
         LEFT JOIN events e ON e.day = d.day
         ORDER BY d.day
-    ")).map_err(|e| e.to_string())?;
+    ",gaps=super::ad_history::SPEND_GAPS)).map_err(|e| e.to_string())?;
     let rows = query.query_map(params![from.to_string(), to.to_string(), sku, series_id], |r| {
         Ok(OverviewScopeDay {
-            trend: ProductTrend { day: r.get(0)?, units: r.get(1)?, revenue: amount(r.get(2)?), ad_spend: amount(r.get(3)?) },
+            trend: ProductTrend { ad_missing:!r.get::<_,bool>(11)?, ad_estimated:r.get(12)?, day: r.get(0)?, units: r.get(1)?, revenue: amount(r.get(2)?), ad_spend: amount(r.get(3)?) },
             ad_revenue: amount(r.get(4)?), ad_orders: r.get(5)?, clicks: r.get(6)?, impressions: r.get(7)?,
             returns: r.get(8)?, cancellations: r.get(9)?, has_sales: r.get(10)?, has_ads: r.get(11)?,
         })
@@ -1236,3 +1236,17 @@ pub fn overview_product_metrics(
     }).map_err(|e| e.to_string())?;
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
+
+const EFFECTIVE_ADS: &str = "single AS (
+ SELECT campaign_id, MIN(sku) sku FROM ad_daily WHERE sku<>'' GROUP BY campaign_id HAVING COUNT(DISTINCT sku)=1
+), fallback AS (
+ SELECT a.day,a.campaign_id,h.sku,a.spend,a.orders,a.revenue,a.impressions,a.clicks
+ FROM ad_daily a JOIN single h ON h.campaign_id=a.campaign_id
+ JOIN gaps g ON g.day=a.day AND g.campaign_id=a.campaign_id
+ WHERE a.sku='' AND NOT EXISTS (SELECT 1 FROM ad_partial_daily p WHERE p.campaign_id=a.campaign_id AND p.sku<>'' AND p.sku<>h.sku)
+), effective AS (
+ SELECT a.day,a.sku,a.spend,a.orders,a.revenue,a.impressions,a.clicks,0 estimated FROM ad_daily a
+ WHERE a.sku<>'' AND NOT EXISTS (SELECT 1 FROM fallback f WHERE f.day=a.day AND f.campaign_id=a.campaign_id)
+ UNION ALL
+ SELECT day,sku,spend,orders,revenue,impressions,clicks,1 FROM fallback
+)";

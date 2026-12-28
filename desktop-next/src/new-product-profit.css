@@ -62,3 +62,21 @@
   outline: 2px solid #2260d5;
   outline-offset: 2px;
 }
+
+.profit-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;width:100%;padding:16px;border-radius:12px;background:#f0f5fc}
+.profit-plan div{display:grid;gap:7px;color:#425c7d;font-size:13px}
+.profit-plan b{font-size:16px;color:#143c7b;font-variant-numeric:tabular-nums}
+.profit-plan div:last-of-type b{color:#087a5d}
+.profit-plan small{grid-column:1/-1;color:#526b8b}
+
+.profit-transfer-backdrop{position:fixed;inset:0;background:#10254c66;z-index:1500;display:grid;place-items:center;padding:16px}
+.profit-transfer{width:min(700px,94vw);max-height:88vh;overflow:auto;padding:24px;background:white;border-radius:18px;display:grid;gap:16px}
+.profit-transfer header,.profit-transfer footer,.profit-transfer-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.profit-transfer h2,.profit-transfer p{margin:0;overflow-wrap:anywhere}
+.profit-transfer-list{max-height:42vh;overflow:auto;border:1px solid #dee7f5;border-radius:12px}
+.profit-transfer-list label{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid #e7eef8;cursor:pointer}
+.profit-transfer-list label:hover{background:#f2f7ff}
+.profit-transfer-list img{width:42px;height:42px;object-fit:contain}
+.profit-transfer-list b{flex:1;overflow-wrap:anywhere}
+.profit-transfer-list span{color:#58708f;font-size:13px}
+.profit-transfer-list input[type=checkbox]{width:17px;height:17px;accent-color:#2563eb}
