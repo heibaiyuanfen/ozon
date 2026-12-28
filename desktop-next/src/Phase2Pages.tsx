@@ -1,6 +1,7 @@
 import { downloadProductBarcodeLabels } from "./product-barcode-label";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
+  ChevronDown, Check, ListFilter,
   Boxes,
   Barcode,
   CheckCircle2,
@@ -539,6 +540,56 @@ function CostEditor({
   );
 }
 
+function HealthFilter({rows,counts,value,onChange}:{rows:InventoryRow[];counts:Map<string,number>;value:string;onChange:(value:string)=>void}){
+  const trigger=useRef<HTMLButtonElement>(null);
+  const panel=useRef<HTMLDivElement>(null);
+  const [opened,setOpened]=useState(false);
+  const order=["已断货","7 天内断货","库存偏低","库存健康","库存超过 60 天","库存超过 90 天","暂无销量/可能滞销","无库存且暂无销量"];
+  const items=Array.from(new Set(["",...order.filter(name=>counts.has(name)),...counts.keys(),value]));
+  const colors=new Map(rows.map(r=>[r.healthText,r.healthStatus]));
+  function toggle(){
+    const box=panel.current,button=trigger.current;
+    if(!box||!button)return;
+    if(box.matches(":popover-open")){box.hidePopover();return}
+    const rect=button.getBoundingClientRect();
+    const below=window.innerHeight-rect.bottom;
+    const above=rect.top;
+    const flip=below<380&&above>below;
+    box.style.maxHeight=Math.max(100,(flip?above:below)-16)+"px";
+    box.style.left=Math.max(8,Math.min(rect.right-260,window.innerWidth-270))+"px";
+    box.style.top=flip?"auto":rect.bottom+6+"px";
+    box.style.bottom=flip?window.innerHeight-rect.top+6+"px":"auto";
+    box.showPopover();
+    box.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({preventScroll:true});
+  }
+  useEffect(()=>{
+    if(!opened)return;
+    const close=(event:Event)=>{if(event.target!==panel.current&&panel.current?.matches(":popover-open"))panel.current.hidePopover()};
+    window.addEventListener("resize",close);
+    window.addEventListener("scroll",close,true);
+    return ()=>{window.removeEventListener("resize",close);window.removeEventListener("scroll",close,true)};
+  },[opened]);
+  return <>
+    <button ref={trigger} type="button" className="inventory-health-filter" aria-haspopup="menu" aria-expanded={opened} aria-label={"按健康状态筛选 "+(value||"全部")} onClick={toggle}>
+      <span>{value||"健康状态"}</span><ChevronDown size={14}/>
+    </button>
+    <div ref={panel} popover="auto" className="inventory-health-menu" role="menu" aria-label="健康状态" onToggle={e=>setOpened(e.currentTarget.matches(":popover-open"))}
+      onKeyDown={e=>{
+        if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key))return;
+        e.preventDefault();
+        const buttons=Array.from(e.currentTarget.querySelectorAll("button"));
+        const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const next=e.key==="Home"?0:e.key==="End"?buttons.length-1:(index+(e.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
+        buttons[next]?.focus();
+      }}>
+      <div className="inventory-health-title"><ListFilter size={15}/>健康状态</div>
+      {items.map(name=><button key={name} type="button" role="menuitemradio" aria-checked={name===value} onClick={()=>{panel.current?.hidePopover();onChange(name);trigger.current?.focus({preventScroll:true})}}>
+        <i className={colors.get(name)||"all"}/><span>{name||"全部状态"}</span><small>{name?counts.get(name)??0:rows.length}</small>{name===value&&<Check size={16}/>}
+      </button>)}
+    </div>
+  </>;
+}
+
 export function InventoryPage({
   shopId,
   rows,
@@ -568,6 +619,7 @@ export function InventoryPage({
     [sending, setSending] = useState(false),
     [message, setMessage] = useState(""),
     [riskFilter, setRiskFilter] = useState("all"),
+    [healthFilter,setHealthFilter]=useState(""),
     [selectedSkus, setSelectedSkus] = useState<Set<string>>(new Set()),
     [series, setSeries] = useState<InsightRow[]>([]),
     [selectedSeriesId, setSelectedSeriesId] = useState(""),
@@ -580,7 +632,10 @@ export function InventoryPage({
   useEffect(() => { void loadAlertState(); }, [shopId]);
   const monitoredProducts = alertState?.products.filter((item) => item.shopId === shopId) ?? [];
   const unmonitoredRows = rows.filter((row) => !monitoredProducts.some((item) => item.sku === row.sku));
-  const filteredRows = riskFilter === "all" ? rows : rows.filter((row) =>
+  const healthCounts=new Map<string,number>();
+  for(const row of rows)healthCounts.set(row.healthText,(healthCounts.get(row.healthText)??0)+1);
+  const filteredRows = rows.filter(row=>healthFilter ? row.healthText===healthFilter :
+    riskFilter==="all" ? true :
     riskFilter === "replenishment" ? row.suggestedQty > 0 :
     riskFilter === "returns" ? (row.returnRate30d ?? 0) >= 5 :
     riskFilter === "stockout" ? ["stockout", "critical", "warning"].includes(row.healthStatus) :
@@ -588,7 +643,7 @@ export function InventoryPage({
     row.healthStatus === riskFilter),
     pages = Math.max(1, Math.ceil(filteredRows.length / 50)),
     visible = filteredRows.slice(page * 50, page * 50 + 50);
-  useEffect(() => setPage(0), [rows, riskFilter]);
+  useEffect(() => setPage(0), [rows, riskFilter,healthFilter]);
   useEffect(() => {
     seriesInsights(new Date().toISOString().slice(0, 10))
       .then(setSeries)
@@ -792,16 +847,16 @@ export function InventoryPage({
         </div>
       </section>
       <section className="inventory-health-dashboard">
-        <button className={`inventory-health-card danger ${riskFilter === "stockout" ? "active" : ""}`} onClick={() => setRiskFilter(riskFilter === "stockout" ? "all" : "stockout")}>
+        <button className={`inventory-health-card danger ${riskFilter === "stockout" ? "active" : ""}`} onClick={() => {setHealthFilter("");setRiskFilter(riskFilter === "stockout" ? "all" : "stockout");}}>
           <span>断货风险</span><strong>{stockoutCount + riskCount} 个 SKU</strong><small>已断货 {stockoutCount} · 14 天内风险 {riskCount}</small>
         </button>
-        <button className={`inventory-health-card warning ${riskFilter === "replenishment" ? "active" : ""}`} onClick={() => setRiskFilter(riskFilter === "replenishment" ? "all" : "replenishment")}>
+        <button className={`inventory-health-card warning ${riskFilter === "replenishment" ? "active" : ""}`} onClick={() => {setHealthFilter("");setRiskFilter(riskFilter === "replenishment" ? "all" : "replenishment");}}>
           <span>补货任务</span><strong>{rows.filter((x) => x.suggestedQty > 0).length} 个 SKU</strong><small>建议补货合计 {suggested} 件，已扣除在途、申请及计划</small>
         </button>
-        <button className={`inventory-health-card overstock ${riskFilter === "overstock" ? "active" : ""}`} onClick={() => setRiskFilter(riskFilter === "overstock" ? "all" : "overstock")}>
+        <button className={`inventory-health-card overstock ${riskFilter === "overstock" ? "active" : ""}`} onClick={() => {setHealthFilter("");setRiskFilter(riskFilter === "overstock" ? "all" : "overstock");}}>
           <span>积压与滞销</span><strong>{overstockCount} 个 SKU</strong><small>覆盖超过 60 天或近 30 天无销量；90 天以上重点处理</small>
         </button>
-        <button className={`inventory-health-card returns ${riskFilter === "returns" ? "active" : ""}`} onClick={() => setRiskFilter(riskFilter === "returns" ? "all" : "returns")}>
+        <button className={`inventory-health-card returns ${riskFilter === "returns" ? "active" : ""}`} onClick={() => {setHealthFilter("");setRiskFilter(riskFilter === "returns" ? "all" : "returns");}}>
           <span>高退货关注</span><strong>{highReturnRows.length} 个 SKU</strong><small>近 30 天退货率达到 5% 及以上</small>
         </button>
       </section>
@@ -809,7 +864,7 @@ export function InventoryPage({
         <section className="card inventory-return-panel">
           <div><b>退货分析重点</b><small>按近 30 天 SKU 退货率排序；当前接口未提供可靠退货原因，因此不推测原因。</small></div>
           <div className="inventory-return-list">
-            {highReturnRows.slice(0, 5).map((row) => <button key={row.sku} onClick={() => { setQuery(row.sku); setRiskFilter("all"); }}><b>{row.offerId || row.sku}</b><span>{row.returnUnits30d} 件 · {row.returnRate30d?.toFixed(1)}%</span><small>退货物流 ₽{row.returnLogisticsCost30d.toFixed(0)}</small></button>)}
+            {highReturnRows.slice(0, 5).map((row) => <button key={row.sku} onClick={() => { setQuery(row.sku); setRiskFilter("all");setHealthFilter(""); }}><b>{row.offerId || row.sku}</b><span>{row.returnUnits30d} 件 · {row.returnRate30d?.toFixed(1)}%</span><small>退货物流 ₽{row.returnLogisticsCost30d.toFixed(0)}</small></button>)}
           </div>
         </section>
       )}
@@ -883,7 +938,7 @@ export function InventoryPage({
               <th>日均销量</th>
               <th>需求趋势</th>
               <th>预计可售</th>
-              <th>健康状态</th>
+              <th><HealthFilter rows={rows} counts={healthCounts} value={healthFilter} onChange={value=>{setHealthFilter(value);setRiskFilter("all");setPage(0)}}/></th>
               <th>建议 / 计划</th>
               <th>30 日退货 / 成本</th>
             </tr>
@@ -929,7 +984,7 @@ export function InventoryPage({
             ))}
           </tbody>
         </table>
-        {!filteredRows.length && <div className="empty">{rows.length ? "当前风险筛选下没有商品" : "尚未同步库存快照"}</div>}
+        {!filteredRows.length && <div className="empty">{rows.length ? "当前筛选下没有商品" : "尚未同步库存快照"}</div>}
       </section>
       <div className="table-pagination">
         <button disabled={page === 0} onClick={() => setPage(page - 1)}>
