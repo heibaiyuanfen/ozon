@@ -19,7 +19,7 @@ import { openExperiment } from "./AdExperimentCenter";
 const cash = (value: number, currency: string) =>
   `${currency === "CNY" ? "¥" : "₽"}${value.toLocaleString("zh-CN", { maximumFractionDigits: 2 })}`;
 
-type ProductMetrics = { units: number; revenue: number; spend: number; returns: number | null; cancellations: number | null };
+type ProductMetrics = { imageUrl?: string; dailyUnits: string; units: number; revenue: number; spend: number; returns: number | null; cancellations: number | null };
 
 export function ProductInsights({
   to,
@@ -155,7 +155,7 @@ export function ProductInsights({
           <tbody>
         {visible.map((row) => {
           const members = row.skus.flatMap((sku) => Object.hasOwn(metrics, sku) ? [metrics[sku]] : []);
-          const sum = (key: keyof ProductMetrics) => members.some((item) => item[key] != null) ? members.reduce((total, item) => total + (item[key] ?? 0), 0) : null;
+          const sum = (key: keyof Omit<ProductMetrics, "imageUrl" | "dailyUnits">) => members.some((item) => item[key] != null) ? members.reduce((total, item) => total + (item[key] ?? 0), 0) : null;
           const units = sum("units"), revenue = sum("revenue"), spend = sum("spend");
           return <tr
             key={row.id}
@@ -192,7 +192,7 @@ export function ProductInsights({
               </button>
             )}</td>
             <td><div className="insight-name">
-              <Layers3 size={17} />
+              {tab === "products" && members[0]?.imageUrl?.startsWith("https://") ? <img className="insight-photo" loading="lazy" src={members[0].imageUrl} alt="" onError={e=>e.currentTarget.style.visibility="hidden"}/> : <Layers3 size={17} />}
               <span>
                 <b>{row.name || row.offerIds.filter(Boolean).join("、") || row.id}</b>
                 <small>
@@ -204,7 +204,7 @@ export function ProductInsights({
             </div>
             </td>
             <td>{units && revenue != null ? cash(revenue / units, currency) : "—"}</td>
-            <td>{units ?? "—"}</td>
+            <td><div className="insight-sales">{units ?? "—"}<SalesTrend members={members} from={range.from} to={to}/></div></td>
             <td>{revenue == null ? "—" : cash(revenue, currency)}</td>
             <td>{spend == null ? "—" : cash(spend, currency)}</td>
             <td>{revenue && revenue > 0 && spend != null ? `${(spend / revenue * 100).toFixed(2)}%` : "—"}</td>
@@ -561,3 +561,28 @@ function ProductDetailModal({
     </div>
   );
 }
+
+function SalesTrend({members,from,to}:{members:ProductMetrics[];from:string;to:string}) {
+  const totals = new Map<string,number>();
+  for (const member of members) {
+    for (const entry of member.dailyUnits.split(",")) {
+      if (!entry) continue;
+      const [day,count] = entry.split(":");
+      totals.set(day,(totals.get(day) ?? 0)+Number(count));
+    }
+  }
+  const days = (Date.parse(to)-Date.parse(from))/86400000+1;
+  if (!totals.size || days < 2 || !Number.isFinite(days)) return null;
+  const values = Array.from({length:days},(_,i)=>{
+    const day = new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10);
+    return totals.get(day) ?? 0;
+  });
+  const peak = Math.max(1,...values);
+  const points = values.map((n,i)=>`${i*72/(days-1)},${23-n*21/peak}`).join(" ");
+  return <svg width="74" height="26" viewBox="-1 0 74 26" role="img" aria-label="每日销量">
+    <title>{`${from} 至 ${to} · 日销量（件）\n${values.join(" / ")}`}</title>
+    <polygon points={`0,25 ${points} 72,25`} fill="#e1edff"/>
+    <polyline points={points} stroke="#2875ee" strokeWidth="1.6" strokeLinejoin="round" fill="none"/>
+  </svg>;
+}
+

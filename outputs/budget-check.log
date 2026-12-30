@@ -1,0 +1,15 @@
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.8.1
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.15s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.79s
+     Running unittests src\lib.rs (target\debug\deps\ozon_analytics_next_lib-f03b3bcbe48e7686.exe)
+
+running 3 tests
+test ad_experiments::tests::sku_checkpoint_requires_efficiency_and_budget_constraint ... ok
+test ad_experiments::tests::existing_manual_budget_events_repair_matrix_configuration ... ok
+test ad_experiments::tests::manual_budget_change_closes_round_and_starts_next_round ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 299 filtered out; finished in 0.04s
+

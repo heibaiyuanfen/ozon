@@ -9,7 +9,7 @@ const fmt=(n:number)=>n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumF
 const date=(ms:number)=>new Date(ms).toISOString().slice(0,10);
 export function useSnapshot<T>(shopId:string,ads:boolean,revision:unknown,extra?:unknown){
  const [result,set]=useState<{shopId:string,data?:T,error?:string}>();
- useEffect(()=>{let live=true;const read=()=>invoke<T>('store_snapshot',{shopId,ads}).then(data=>{if(live)set({shopId,data})},()=>{if(live)set({shopId,error:'读取失败'})});
+ useEffect(()=>{if(!shopId)return;let live=true;const read=()=>invoke<T>('store_snapshot',{shopId,ads}).then(data=>{if(live)set({shopId,data})},()=>{if(live)set({shopId,error:'读取失败'})});
  void read();const timer=setInterval(read,120000);return()=>{live=false;clearInterval(timer)}},[shopId,ads,revision,extra]);
  return result?.shopId===shopId?result:undefined
 }

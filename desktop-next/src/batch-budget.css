@@ -1,0 +1,88 @@
+.batch-budget {
+  width: min(820px, 92vw);
+  padding: 24px;
+  border: 0;
+  border-radius: 18px;
+  color: #213b60;
+  box-shadow: 0 24px 80px #142a5133;
+  max-height: 90vh;
+}
+.batch-budget::backdrop {
+  background: #10243e66;
+}
+.batch-budget header,
+.batch-budget footer,
+.budget-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.batch-budget h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.batch-budget .budget-controls {
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+.batch-budget input,
+.batch-budget select,
+.batch-budget button {
+  border: 1px solid #d4e0f1;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: white;
+  color: #28466c;
+  font: inherit;
+  font-size: 13px;
+}
+.batch-budget button {
+  cursor: pointer;
+  color: #1d5ed3;
+}
+.batch-budget button.primary {
+  background: #255fdd;
+  color: white;
+}
+.batch-budget button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.batch-budget input {
+  width: 150px;
+}
+.batch-budget p {
+  font-size: 13px;
+  color: #566c88;
+  overflow-wrap: anywhere;
+}
+.budget-table {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid #e4eaf3;
+  border-radius: 12px;
+}
+.budget-table table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.budget-table th,
+.budget-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #ebf0f6;
+  overflow-wrap: anywhere;
+}
+.budget-table th {
+  position: sticky;
+  top: 0;
+  background: #edf3fb;
+}
+.budget-table small {
+  display: block;
+  color: #6b809d;
+  margin-top: 4px;
+}

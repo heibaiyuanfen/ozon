@@ -1194,6 +1194,8 @@ pub fn overview_scope_daily(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OverviewProductMetrics {
+    image_url: Option<String>,
+    daily_units: String,
     units: i64,
     revenue: f64,
     spend: f64,
@@ -1212,7 +1214,8 @@ pub fn overview_product_metrics(
     let amount = |value| crate::display_amount(value, cross_border, rate);
     let mut query = c.prepare(&format!("
         WITH sales AS (
-            SELECT sku,SUM(ordered_units) units,SUM(revenue) revenue
+            SELECT sku,SUM(ordered_units) units,SUM(revenue) revenue,
+                   GROUP_CONCAT(day || ':' || ordered_units) daily_units
             FROM sales_daily WHERE day BETWEEN ?1 AND ?2 GROUP BY sku
         ), ads AS (
             SELECT sku,SUM(ABS(spend)) spend FROM ad_daily
@@ -1224,14 +1227,15 @@ pub fn overview_product_metrics(
             UNION SELECT sku FROM events
         )
         SELECT k.sku,COALESCE(s.units,0),COALESCE(s.revenue,0),COALESCE(a.spend,0),
-               e.returned,e.cancelled
-        FROM known k LEFT JOIN sales s USING(sku) LEFT JOIN ads a USING(sku)
+               e.returned,e.cancelled,p.image_url,COALESCE(s.daily_units,'')
+        FROM known k LEFT JOIN products p USING(sku) LEFT JOIN sales s USING(sku) LEFT JOIN ads a USING(sku)
         LEFT JOIN events e USING(sku)
     ")).map_err(|e| e.to_string())?;
     let rows = query.query_map(params![range.from, range.to], |r| {
         Ok((r.get(0)?, OverviewProductMetrics {
             units: r.get(1)?, revenue: amount(r.get(2)?), spend: amount(r.get(3)?),
             returns: r.get(4)?, cancellations: r.get(5)?,
+            image_url: r.get(6)?, daily_units: r.get(7)?,
         }))
     }).map_err(|e| e.to_string())?;
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())

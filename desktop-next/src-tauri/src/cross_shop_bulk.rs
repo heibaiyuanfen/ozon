@@ -658,3 +658,54 @@ mod tests {
         assert_eq!(change.status, "pending");
     }
 }
+
+fn csv_field(value: &str) -> String {
+    let prefix = if value.trim_start().starts_with(['=', '+', '-', '@']) { "'" } else { "" };
+    format!("\"{prefix}{}\"", value.replace('"', "\"\""))
+}
+
+#[tauri::command]
+pub async fn export_bulk_issues(shop_id: String, plan_id: String, state: State<'_,AppState>) -> Result<String,String> {
+    let snapshot = background_state(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (c, name)=connection(&snapshot,&shop_id)?;
+        let payload:String=c.query_row("SELECT payload FROM cross_shop_bulk WHERE id=?1",[&plan_id],|r|r.get(0)).map_err(|e|e.to_string())?;
+        let plan:Plan=serde_json::from_str(&payload).map_err(|e|e.to_string())?;
+        let rows:Vec<_>=plan.rows.iter().filter(|r|r.status!="accepted" && r.warehouse.is_none()).collect();
+        if rows.is_empty(){return Err("没有异常商品".into())}
+        let mut metadata=BTreeMap::new();
+        let offers:Vec<_>=rows.iter().map(|r|&r.offer).collect();
+        for group in offers.chunks(100){
+            let Ok(result)=seller_post(&c,"/v3/product/info/list",&json!({"offer_id":group})) else {break};
+            let Ok(list)=items(&result) else {break};
+            for item in list{metadata.insert(json_text(item.get("offer_id")),item.clone());}
+        }
+        let mut csv=String::from("\u{feff}店铺,货号,SKU,商品ID,商品名称,原价,目标价,币种,状态,原因,原始回执,批次\r\n");
+        let mut missing=0;
+        for row in &rows{
+            let item=metadata.get(&row.offer);
+            let get=|key:&str|json_text(item.and_then(|v|v.get(key)));
+            let mut sku=get("sku");
+            if sku.is_empty(){sku=json_text(item.and_then(|v|v.pointer("/sources/0/sku")));}
+            let mut product_id=get("id");
+            let mut title=get("name");
+            if sku.is_empty()||title.is_empty(){
+                if let Ok((s,id,t))=c.query_row("SELECT sku,COALESCE(product_id,''),COALESCE(name,'') FROM products WHERE offer_id=?1 LIMIT 1",[&row.offer],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))){
+                    if sku.is_empty(){sku=s} if product_id.is_empty(){product_id=id} if title.is_empty(){title=t}
+                }
+            }
+            if sku.is_empty()||title.is_empty(){missing+=1;}
+            let status=match row.status.as_str(){"unknown"=>"待核对","rejected"=>"未成功","pending"=>"待提交",_=>"未修改"};
+            let reason=if row.message.contains("10060"){"连接超时 10060"}else if row.message.contains("discount_for_"){"折扣幅度不足"}else if row.message.contains("Old price is less"){"划线价低于售价"}else{&row.message};
+            let price=|x:Option<f64>|x.map(|v|format!("{v:.2}")).unwrap_or_default();
+            let values=[name.clone(),row.offer.clone(),sku,product_id,title,price(row.before),price(row.after),row.currency.clone(),status.into(),reason.into(),row.message.clone(),plan.id.clone()];
+            csv+=&values.iter().map(|v|csv_field(v)).collect::<Vec<_>>().join(",");
+            csv+="\r\n";
+        }
+        let dir=super::shop_exports(&snapshot)?.join("调价异常");
+        std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;
+        let path=dir.join(format!("调价异常_{}.csv",chrono::Local::now().format("%Y%m%d_%H%M%S_%f")));
+        std::fs::write(&path,csv).map_err(|e|e.to_string())?;
+        Ok(format!("已导出 {} 项，{} 项缺少 SKU 或名称。{}",rows.len(),missing,path.display()))
+    }).await.map_err(|e|e.to_string())?
+}

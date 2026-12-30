@@ -36,6 +36,7 @@ export function CrossShopBulk({ shopId, shopName }: { shopId: string; shopName: 
   const [warehouseId, setWarehouseId] = useState("");
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<Mode | null>(null);
+  const [exporting,setExporting]=useState(false);
   const [batch,setBatch]=useState<Plan>();
   const [clearOld,clear]=useState(false);
   const [excluded,exclude]=useState<string[]>([]);
@@ -165,6 +166,12 @@ export function CrossShopBulk({ shopId, shopName }: { shopId: string; shopName: 
         <summary>最近调价批次 <span>{batch.rows.filter(r=>r.status==="rejected").length} 项未成功</span></summary>
         <p>{summarize(batch.rows)}</p>
         <p>续改沿用下方目标价。上方倍率只用于新批次。</p>
+        <button className="outline-button" disabled={exporting||!!busy||!batch.rows.some(r=>r.status!=="accepted")} onClick={async()=>{
+          setExporting(true);
+          try{report("price",await invoke<string>("export_bulk_issues",{shopId,planId:batch.id}))}
+          catch(e){report("price",String(e))}
+          finally{setExporting(false)}
+        }}>{exporting?"正在读取商品资料…":"导出全部异常商品 ("+batch.rows.filter(r=>r.status!=="accepted").length+")"}</button>
         <div className="batch-tools"><label><input type="checkbox" disabled={!!busy} checked={clearOld} onChange={e=>clear(e.target.checked)}/>清除划线价（取消折扣展示）</label>
         <button disabled={!!busy||!retry.length} onClick={resume}>从断点继续 ({retry.length})</button>
         </div><div className="batch-tools"><select value={filter} onChange={e=>{select(e.target.value);jump(0)}}>
@@ -175,8 +182,8 @@ export function CrossShopBulk({ shopId, shopName }: { shopId: string; shopName: 
         {visible.slice(page*20,page*20+20).map(r=><div key={r.offer} className="batch-item">
           <b>{r.offer} · {r.before} → {r.after} {r.currency}</b>
           {["pending","rejected"].includes(r.status)&&<button disabled={!!busy} onClick={()=>exclude(old=>old.includes(r.offer)?old.filter(x=>x!==r.offer):[...old,r.offer])}>{excluded.includes(r.offer)?"恢复":"跳过"}</button>}
-          <div className="batch-reason">{r.status==="rejected"?(r.message.includes("Old price is less")?"划线价低于售价":r.message.includes("discount_for_average")?"折扣须超过 5%":r.message.includes("discount_for_low")?"折扣须超过 2 元":r.message.includes("discount_for_top")?"折扣须超过 40 元": "平台拒绝"):r.status==="pending"?"待提交":r.status==="unknown"?"待核对":r.message}</div>
-          {r.status==="rejected"&&<details><summary>平台回执</summary><small style={{overflowWrap:"anywhere"}}>{r.message}</small></details>}
+          <div className="batch-reason">{r.status==="rejected"?(r.message.includes("Old price is less")?"划线价低于售价":r.message.includes("discount_for_average")?"折扣须超过 5%":r.message.includes("discount_for_low")?"折扣须超过 2 元":r.message.includes("discount_for_top")?"折扣须超过 40 元": "平台拒绝"):r.status==="pending"?"待提交":r.status==="unknown"?(r.message.includes("10060")?"待核对 · 连接超时 10060":"待核对 · 未收到明确回执"):r.message}</div>
+          {(r.status==="rejected"||r.status==="unknown")&&<details><summary>平台回执</summary><small style={{overflowWrap:"anywhere"}}>{r.message}</small></details>}
         </div>)}
         </div>
       </details>}

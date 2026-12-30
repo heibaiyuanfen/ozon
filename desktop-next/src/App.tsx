@@ -22,6 +22,8 @@ import "./layout-fixes.css";
 import NetDashboard from "./NetDashboard";
 import { PaymentRates } from "./PaymentRates";
 import { CrossShopBulk } from "./CrossShopBulk";
+import {InlineBudget} from "./InlineBudget";
+import {BatchBudget} from "./BatchBudget";
 import * as echarts from "./charts";
 import {
   BarChart3,
@@ -1377,9 +1379,10 @@ function Advertising({
   }, [shopId, productSearch, cacheRevision]);
   const [seriesSelection, setSeriesSelection] = useState<Set<string>>(new Set());
   const [inventoryRows, setInventoryRows] = useState<CampaignInventoryRow[]>([]);
+  const [budgetOpen,openBudget]=useState(false);
   const [performanceSelection, setPerformanceSelection] = useState<Set<string>>(new Set());
   const [selectedCampaigns, setSelectedCampaigns] = useState<Set<string>>(new Set());
-  const weekly=useSnapshot<Record<string,{start:string,days:Record<string,number>}>>(shopId,true,data,inventoryRows);
+  const weekly=useSnapshot<Record<string,{start:string,days:Record<string,number>}>>(module === "campaigns" ? shopId : "",true,data,inventoryRows);
   const [inventoryBusy, setInventoryBusy] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMessage, setBatchMessage] = useState("");
@@ -1451,12 +1454,19 @@ function Advertising({
     } catch(error) {setExportResult({message:String(error),error:true});}
     finally {setExportingAll(false);}
   }
-  const inventoryById = new Map(inventoryRows.map(row => [row.id,row]));
-  const statsById = new Map((statsCurrent ? data.campaigns : []).map(row => [row.id,row]));
-  const activityRows = [...new Set([...statsById.keys(),...inventoryById.keys()])].map(id=>{
+  const inventoryById = useMemo(() => new Map(inventoryRows.map(row => [row.id,row])), [inventoryRows]);
+  const statsById = useMemo(() => new Map((statsCurrent ? data.campaigns : []).map(row => [row.id,row])), [statsCurrent, data.campaigns]);
+  const normalizedQuery = campaignQuery.trim().toLowerCase();
+  const activityRows = useMemo(() => [...new Set([...statsById.keys(),...inventoryById.keys()])].map(id=>{
     const stats=statsById.get(id), item=inventoryById.get(id);
     return {id,stats,name:item?.name || stats?.name,state:item?.state || stats?.state,budget:item?.budget};
-  }).filter(row=>((row.name ?? "")+" "+row.id).toLowerCase().includes(campaignQuery.trim().toLowerCase()) && (!productSearch || (productMatches?.query === productSearch && productMatches.ids.has(row.id))));
+  }).filter(row=>((row.name ?? "")+" "+row.id).toLowerCase().includes(normalizedQuery) && (!productSearch || (productMatches?.query === productSearch && productMatches.ids.has(row.id)))), [inventoryById, statsById, normalizedQuery, productSearch, productMatches]);
+  const [activityPage, setActivityPage] = useState(0);
+  useEffect(() => setActivityPage(0), [shopId, normalizedQuery, productSearch]);
+  const pageSize = 30;
+  const pageCount = Math.max(1, Math.ceil(activityRows.length / pageSize));
+  const page = Math.min(activityPage, pageCount - 1);
+  const pageRows = activityRows.slice(page * pageSize, (page + 1) * pageSize);
   const matchedStats = [...performanceSelection].flatMap(id => {
     const stats = statsById.get(id);
     return stats ? [stats] : [];
@@ -1507,7 +1517,10 @@ function Advertising({
           <div><h2>所选活动看板</h2><p>{performanceSelection.size
             ? "已选 " + performanceSelection.size + " 个活动 · " + reportingRange.from + " 至 " + reportingRange.to
             : "勾选下方活动，查看合计投放表现。"}</p></div>
-          <button className="ozon-ad-button" disabled={!performanceSelection.size} onClick={()=>setPerformanceSelection(new Set())}>清空选择</button>
+          <div style={{display:"flex",gap:10}}>
+          <button className="ozon-ad-button" disabled={!performanceSelection.size||batchBusy} onClick={()=>openBudget(true)}>批量调整周预算</button>
+          {budgetOpen&&<BatchBudget key={shopId} shopId={shopId} ids={performanceSelection} close={()=>openBudget(false)} refresh={()=>{refresh();void loadCampaignInventory()}}/>}
+          <button className="ozon-ad-button" disabled={!performanceSelection.size} onClick={()=>setPerformanceSelection(new Set())}>清空选择</button></div>
         </div>
         {performanceSelection.size>0 && <>
           <p className="ozon-selection-coverage" role="status">{!statsCurrent
@@ -1550,12 +1563,12 @@ function Advertising({
         {!crossBorder && batchMessage && <p role="status">{batchMessage}</p>}
         <div className="ozon-ad-table"><table>
           <thead><tr><th><input type="checkbox" aria-label="选择当前搜索结果" title="选择当前搜索结果" disabled={!activityRows.length} checked={allVisibleSelected} onChange={e=>selectPerformance(activityRows.map(row=>row.id),e.target.checked)}/></th><th>ID</th><th>活动名称</th><th>状态</th><th>周已用 / 预算占比</th><th title="CPC = 活动消耗 ÷ 点击。TACOS = 活动消耗 ÷ 该活动关联 SKU 的同期总销售额。">广告趋势</th><th>计费</th><th>周预算</th><th>曝光</th><th>点击</th><th>订单</th><th>消耗</th><th>归因销售额</th><th>ROAS</th><th>CTR / CPC</th><th>转化 / CPA</th><th>诊断与建议</th></tr></thead>
-          <tbody>{activityRows.map(({id,name,state,budget,stats})=><tr key={id} data-selected={performanceSelection.has(id)} onDoubleClick={()=>setMonitorId(id)}>
+          <tbody>{pageRows.map(({id,name,state,budget,stats})=><tr key={id} data-selected={performanceSelection.has(id)} onDoubleClick={()=>setMonitorId(id)}>
             <td onDoubleClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={"选择活动 "+(name || id)} checked={performanceSelection.has(id)} onChange={e=>selectPerformance([id],e.target.checked)}/></td>
             <td>{id}</td><td><button className="ozon-ad-link" onClick={()=>setMonitorId(id)}>{name || id}</button></td>
             <td>{state ? ({"CAMPAIGN_STATE_RUNNING":"投放中","CAMPAIGN_STATE_STOPPED":"已暂停","CAMPAIGN_STATE_ARCHIVED":"已归档"} as Record<string,string>)[state] ?? state : "—"}</td>
             <Weekly key={shopId+id} shop={shopId} id={id} budget={budget} week={weekly?.data?.[id]}/><td><CampaignSparklines days={(statsCurrent ? data.campaignTrend[id] : undefined) ?? []} currency={currency}/></td>
-            <td>{stats?.paymentType || "—"}</td><td>{budget == null ? "—" : money(budget,"RUB")}</td>
+            <td>{stats?.paymentType || "—"}</td><td onDoubleClick={e=>e.stopPropagation()}>{budget == null ? "—" : <InlineBudget key={shopId+":"+id+":"+budget} id={id} name={name || id} shopId={shopId} budget={budget} refresh={()=>{refresh();void loadCampaignInventory()}}/>}</td>
             <td>{stats?.impressions ?? "—"}</td><td>{stats?.clicks ?? "—"}</td><td>{stats?.orders ?? "—"}</td>
             <td>{stats ? money(stats.spend,currency) : "—"}</td><td>{stats ? money(stats.revenue,currency) : "—"}</td>
             <td>{stats?.roas?.toFixed(2) ?? "—"}</td><td>{pct(stats?.ctr ?? null)}<small>{stats?.cpc == null ? "—" : money(stats.cpc,currency)}</small></td>
@@ -1563,6 +1576,11 @@ function Advertising({
             <td>{stats ? <div className={`ad-diagnosis ${stats.diagnosisLevel}`}><b>{stats.diagnosisText}</b><small>{stats.recommendedAction}</small></div> : "—"}</td>
           </tr>)}</tbody>
         </table></div>
+        {pageCount > 1 && <nav className="ozon-ad-pagination" aria-label="广告活动分页">
+          <span>共 {activityRows.length} 个活动 · {page + 1} / {pageCount} 页</span>
+          <button className="ozon-ad-button" disabled={page === 0} onClick={() => setActivityPage(page - 1)}>上一页</button>
+          <button className="ozon-ad-button" disabled={page + 1 === pageCount} onClick={() => setActivityPage(page + 1)}>下一页</button>
+        </nav>}
         {!activityRows.length && <p className="empty">没有匹配的广告活动。</p>}
       </section>
       {crossBorder && <section className="card campaign-batch-panel">
@@ -1578,9 +1596,7 @@ function Advertising({
         {(batchProgress || batchMessage) && <div className="sync-message" role="status">{batchProgress || batchMessage}</div>}
       </section>}
       </>}
-      <div hidden={module !== "series"}>
-        <AdvertisingSeriesPanel shopId={shopId} selection={seriesSelection} setSelection={setSeriesSelection} />
-      </div>
+      {module === "series" && <AdvertisingSeriesPanel shopId={shopId} selection={seriesSelection} setSelection={setSeriesSelection} />}
       {module === "overview" && <>
       <section className="card trend-card">
         <div className="section-heading">

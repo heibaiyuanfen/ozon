@@ -141,3 +141,4 @@
 @media(max-width:680px){.review-pair{grid-template-columns:1fr}}
 
 .review-change{display:block;font-weight:500;color:#385477;margin-top:6px;white-space:normal!important;line-height:1.7}
+.ozon-ad-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 16px;font-size:12px;color:#526784}.ozon-ad-pagination span{margin-right:6px}

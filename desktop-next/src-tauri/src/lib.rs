@@ -14683,6 +14683,7 @@ pub fn run() {
             cross_shop_bulk::cross_shop_bulk_warehouses,
             cross_shop_bulk::cross_shop_bulk_execute,
             cross_shop_bulk::cross_shop_bulk_latest,
+            cross_shop_bulk::export_bulk_issues,
             warehouse_switch::warehouse_switch_stocks,
             warehouse_switch::warehouse_switch_preview,
             warehouse_switch::warehouse_switch_execute,
